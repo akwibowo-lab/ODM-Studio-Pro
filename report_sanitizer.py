@@ -23,9 +23,10 @@ DEFAULT_MAX_LOG_LINES = 150
 MAX_LINE_LENGTH = 500
 MAX_NOTE_LENGTH = 1000
 
-# Segmen folder Windows boleh berisi spasi ("Akut Wibowo\\", "Drone Data\\") selama diakhiri
-# pemisah path; segmen terakhir berhenti di spasi agar teks setelah path tidak ikut tertelan.
-_WIN_DIR_SEGMENTS = r"(?:[^\\/:*?\"<>|\r\n]+[\\/])*"
+# Segmen folder Windows boleh berisi spasi ("Akut Wibowo\\", "Drone Data\\") hanya bila diakhiri
+# backslash; segmen yang diakhiri "/" tidak boleh berspasi agar teks biasa seperti tanggal
+# "12/08/2026" setelah path tidak ikut tertelan. Segmen terakhir berhenti di spasi.
+_WIN_DIR_SEGMENTS = r"(?:[^\\/:*?\"<>|\r\n]+\\|[^\s\\/:*?\"<>|]+/)*"
 _WIN_LAST_SEGMENT = r"[^\s\\/:*?\"<>|';,)\]]*"
 _RE_WIN_USER_DIR = re.compile(
     r"(?i)[A-Za-z]:[\\/]Users[\\/]" + _WIN_DIR_SEGMENTS + _WIN_LAST_SEGMENT

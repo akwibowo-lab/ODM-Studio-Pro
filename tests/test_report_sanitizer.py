@@ -188,3 +188,8 @@ def test_sanitize_text_redacts_email_fully_even_if_it_contains_username(monkeypa
 def test_sanitize_text_keeps_separate_windows_paths_apart():
     clean = report_sanitizer.sanitize_text(r"Salin C:\a ke D:\b, lalu cek jam 12:30:01")
     assert clean == "Salin <LOCAL_PATH> ke <LOCAL_PATH>, lalu cek jam 12:30:01"
+
+
+def test_sanitize_text_does_not_swallow_prose_after_path():
+    clean = report_sanitizer.sanitize_text(r"Opened C:\foo\bar\ then date 12/08/2026")
+    assert clean == "Opened <LOCAL_PATH> then date 12/08/2026"
