@@ -23,8 +23,15 @@ DEFAULT_MAX_LOG_LINES = 150
 MAX_LINE_LENGTH = 500
 MAX_NOTE_LENGTH = 1000
 
-_RE_WIN_USER_DIR = re.compile(r"(?i)[A-Za-z]:[\\/]Users[\\/][^\\/\s\"';,)\]]+")
-_RE_WIN_PATH = re.compile(r"[A-Za-z]:[\\/][^\s\"';,)\]]+")
+# Segmen folder Windows boleh berisi spasi ("Akut Wibowo\\", "Drone Data\\") hanya bila diakhiri
+# backslash; segmen yang diakhiri "/" tidak boleh berspasi agar teks biasa seperti tanggal
+# "12/08/2026" setelah path tidak ikut tertelan. Segmen terakhir berhenti di spasi.
+_WIN_DIR_SEGMENTS = r"(?:[^\\/:*?\"<>|\r\n]+\\|[^\s\\/:*?\"<>|]+/)*"
+_WIN_LAST_SEGMENT = r"[^\s\\/:*?\"<>|';,)\]]*"
+_RE_WIN_USER_DIR = re.compile(
+    r"(?i)[A-Za-z]:[\\/]Users[\\/]" + _WIN_DIR_SEGMENTS + _WIN_LAST_SEGMENT
+)
+_RE_WIN_PATH = re.compile(r"[A-Za-z]:[\\/]" + _WIN_DIR_SEGMENTS + _WIN_LAST_SEGMENT)
 _RE_POSIX_USER_DIR = re.compile(r"/(?:Users|home)/[^/\s\"';,)\]]+(?:/[^\s\"';,)\]]*)*")
 _RE_POSIX_MNT_PATH = re.compile(r"/(?:mnt|media|datasets)/[^\s\"';,)\]]+")
 _RE_PRIVATE_IP = re.compile(
@@ -74,7 +81,14 @@ def sanitize_text(
 
     result = str(text)
 
-    # 1. Samarkan nama proyek terlebih dahulu sebelum regex path memotongnya
+    # 1. Samarkan token tambahan yang berupa path (mis. folder workspace) secara utuh dulu,
+    #    sebelum regex path memotongnya di spasi.
+    identity_tokens = _collect_identity_tokens(extra_tokens)
+    for token in identity_tokens:
+        if "\\" in token or "/" in token:
+            result = re.sub(re.escape(token), "<LOCAL_PATH>", result, flags=re.IGNORECASE)
+
+    # 2. Samarkan nama proyek sebelum regex path memotongnya
     clean_projects = sorted(
         {str(p).strip() for p in project_names if p and len(str(p).strip()) >= 2},
         key=len,
@@ -83,23 +97,23 @@ def sanitize_text(
     for proj in clean_projects:
         result = re.sub(re.escape(proj), "<PROJECT>", result, flags=re.IGNORECASE)
 
-    # 2. Samarkan path lokal Windows dan POSIX
+    # 3. Samarkan email dan IP lokal sebelum token identitas, agar domain email tidak tertinggal
+    result = _RE_EMAIL.sub("<EMAIL>", result)
+    result = _RE_PRIVATE_IP.sub("<LOCAL_IP>", result)
+
+    # 4. Samarkan path lokal Windows dan POSIX
     result = _RE_WIN_USER_DIR.sub("<USER_DIR>", result)
     result = _RE_WIN_PATH.sub("<LOCAL_PATH>", result)
     result = _RE_POSIX_USER_DIR.sub("<USER_DIR>", result)
     result = _RE_POSIX_MNT_PATH.sub("<LOCAL_PATH>", result)
 
-    # 3. Samarkan token identitas (username, hostname, workspace/path tambahan)
-    for token in _collect_identity_tokens(extra_tokens):
+    # 5. Samarkan token identitas lain (username, hostname)
+    for token in identity_tokens:
         pattern = re.escape(token)
         # Token alfanumerik pendek dibatasi word-boundary agar tidak merusak kata teknis umum
         if token.isalnum() and len(token) < 6:
             pattern = rf"\b{pattern}\b"
         result = re.sub(pattern, "<REDACTED>", result, flags=re.IGNORECASE)
-
-    # 4. Samarkan IP lokal dan alamat email
-    result = _RE_PRIVATE_IP.sub("<LOCAL_IP>", result)
-    result = _RE_EMAIL.sub("<EMAIL>", result)
 
     return result
 
