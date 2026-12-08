@@ -152,3 +152,39 @@ def test_send_report_posts_json_via_https():
     assert captured["url"] == "https://relay.example.com/v1/report"
     assert captured["method"] == "POST"
     assert captured["body"]["report_type"] == "bug"
+
+
+def test_sanitize_text_redacts_windows_paths_with_spaces(monkeypatch):
+    """Folder dengan spasi (nama pengguna, data drone) tidak boleh bocor sebagian."""
+    monkeypatch.setenv("USERNAME", "akutw")
+    raw = (
+        r"Membuka C:\Users\Akut Wibowo\Documents\ODM\images "
+        r"lalu D:\Drone Data\Sawah Utara\images\DJI_0001.JPG selesai"
+    )
+    clean = report_sanitizer.sanitize_text(raw)
+    assert "Wibowo" not in clean
+    assert "Drone Data" not in clean
+    assert "Sawah Utara" not in clean
+    assert "DJI_0001" not in clean
+    assert clean.startswith("Membuka <USER_DIR> lalu <LOCAL_PATH> selesai")
+
+
+def test_sanitize_text_redacts_workspace_token_before_path_regex():
+    raw = r"docker run -v D:\ODM Workspace\proyek1:/datasets/code"
+    clean = report_sanitizer.sanitize_text(
+        raw, project_names=["proyek1"], extra_tokens=[r"D:\ODM Workspace"]
+    )
+    assert "Workspace" not in clean
+    assert "proyek1" not in clean
+
+
+def test_sanitize_text_redacts_email_fully_even_if_it_contains_username(monkeypatch):
+    monkeypatch.setenv("USERNAME", "akutw")
+    clean = report_sanitizer.sanitize_text("kontak akutw@gmail.com")
+    assert clean == "kontak <EMAIL>"
+    assert "gmail" not in clean
+
+
+def test_sanitize_text_keeps_separate_windows_paths_apart():
+    clean = report_sanitizer.sanitize_text(r"Salin C:\a ke D:\b, lalu cek jam 12:30:01")
+    assert clean == "Salin <LOCAL_PATH> ke <LOCAL_PATH>, lalu cek jam 12:30:01"

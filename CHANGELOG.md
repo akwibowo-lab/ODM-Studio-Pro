@@ -4,6 +4,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/). Ve
 
 ## [Belum dirilis]
 
+### Diperbaiki
+- **Privasi laporan**: `report_sanitizer` kini menyamarkan path Windows yang mengandung spasi secara utuh (mis. `C:\Users\Nama Lengkap\...`, `D:\Drone Data\...`). Sebelumnya hanya bagian sebelum spasi pertama yang disamarkan sehingga sisa nama pengguna, folder, dan nama file ikut terkirim.
+- Folder workspace disamarkan sebagai satu kesatuan sebelum regex path, dan email disamarkan sebelum nama pengguna sehingga domain email tidak lagi tertinggal (`<REDACTED>@gmail.com`).
+
 ## [2.3.0] - 2026-12-08
 
 ### Ditambahkan
