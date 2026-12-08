@@ -1,5 +1,7 @@
 # ODM Studio Pro
 
+![ODM Studio Pro](docs/screenshots/banner.webp)
+
 [![Release](https://img.shields.io/github/v/release/akwibowo-lab/ODM-Studio-Pro)](https://github.com/akwibowo-lab/ODM-Studio-Pro/releases)
 [![Tests](https://github.com/akwibowo-lab/ODM-Studio-Pro/actions/workflows/tests.yml/badge.svg)](https://github.com/akwibowo-lab/ODM-Studio-Pro/actions/workflows/tests.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
