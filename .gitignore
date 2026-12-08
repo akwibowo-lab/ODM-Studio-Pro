@@ -1,0 +1,30 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+
+# PyInstaller build outputs & binaries
+build/
+dist/
+*.spec.bak
+*.exe
+
+# Local configuration
+config.json
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Datasets & Drone Survey Files
+images/
+qgis_files/
+odm_orthophoto/
+odm_dem/
+odm_georeferencing/
+*.tif
+*.tiff
+*.las
+*.laz
+*.ply
+*.obj
