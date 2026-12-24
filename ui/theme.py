@@ -104,6 +104,8 @@ def build_qss(theme: dict) -> str:
     is_dark = theme["bg"].lower() == "#0e1116"
     card_border = "none" if is_dark else f"1px solid rgba(20, 25, 34, 0.08)"
     sidebar_border = f"1px solid {theme['surface2']}" if not is_dark else "none"
+    mr, mg, mb = hex_to_rgb(theme["muted"])
+    muted_disabled = f"rgba({mr}, {mg}, {mb}, 0.38)"
 
     qss_template = """
 /* Global Window Styling */
@@ -227,6 +229,10 @@ QPushButton#secondary_button {{
 QPushButton#secondary_button:hover {{
     background-color: {seg};
 }}
+QPushButton#secondary_button:disabled {{
+    background-color: {surface2};
+    color: {muted};
+}}
 
 QPushButton#danger_button {{
     background-color: {danger_bg};
@@ -237,6 +243,10 @@ QPushButton#danger_button {{
     font-size: 15px;
     font-weight: 600;
     padding: 0 24px;
+}}
+QPushButton#danger_button:disabled {{
+    background-color: {surface2};
+    color: {muted};
 }}
 
 /* Status Pills */
@@ -262,6 +272,10 @@ QLabel#status_pill[status="danger"] {{
 QLabel#status_pill[status="info"] {{
     background-color: {aksen_bg};
     color: {aksen};
+}}
+QLabel#status_pill[status="neutral"] {{
+    background-color: {surface2};
+    color: {muted};
 }}
 
 /* Section Label */
@@ -318,6 +332,126 @@ QPushButton#queue_icon_btn:disabled {{
     color: {muted};
 }}
 
+/* Form Controls: CheckBox, RadioButton, SpinBox */
+QCheckBox, QRadioButton {{
+    color: {teks};
+    spacing: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1.5px solid transparent;
+    border-radius: 8px;
+    padding: 2px 4px;
+    outline: none;
+}}
+QCheckBox:focus, QRadioButton:focus {{
+    border: 1.5px solid {aksen};
+}}
+QCheckBox:disabled, QRadioButton:disabled {{
+    color: {muted};
+}}
+
+QCheckBox::indicator {{
+    width: 15px;
+    height: 15px;
+    border-radius: 5px;
+    background-color: {surface2};
+    border: 1.5px solid {muted};
+}}
+QCheckBox::indicator:hover {{
+    background-color: {aksen_bg};
+    border: 1.5px solid {aksen};
+}}
+QCheckBox::indicator:checked {{
+    width: 8px;
+    height: 8px;
+    border-radius: 5px;
+    background-color: {teks_di_aksen};
+    border: 5px solid {aksen};
+}}
+QCheckBox::indicator:checked:hover {{
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background-color: {teks_di_aksen};
+    border: 4px solid {aksen};
+}}
+QCheckBox::indicator:disabled {{
+    width: 15px;
+    height: 15px;
+    border-radius: 5px;
+    background-color: {surface};
+    border: 1.5px solid {muted_disabled};
+}}
+QCheckBox::indicator:checked:disabled {{
+    width: 8px;
+    height: 8px;
+    border-radius: 5px;
+    background-color: {surface2};
+    border: 5px solid {muted_disabled};
+}}
+
+QRadioButton::indicator {{
+    width: 15px;
+    height: 15px;
+    border-radius: 9px;
+    background-color: {surface2};
+    border: 1.5px solid {muted};
+}}
+QRadioButton::indicator:hover {{
+    background-color: {aksen_bg};
+    border: 1.5px solid {aksen};
+}}
+QRadioButton::indicator:checked {{
+    width: 8px;
+    height: 8px;
+    border-radius: 9px;
+    background-color: {teks_di_aksen};
+    border: 5px solid {aksen};
+}}
+QRadioButton::indicator:checked:hover {{
+    width: 10px;
+    height: 10px;
+    border-radius: 9px;
+    background-color: {teks_di_aksen};
+    border: 4px solid {aksen};
+}}
+QRadioButton::indicator:disabled {{
+    width: 15px;
+    height: 15px;
+    border-radius: 9px;
+    background-color: {surface};
+    border: 1.5px solid {muted_disabled};
+}}
+QRadioButton::indicator:checked:disabled {{
+    width: 8px;
+    height: 8px;
+    border-radius: 9px;
+    background-color: {surface2};
+    border: 5px solid {muted_disabled};
+}}
+
+QSpinBox {{
+    background-color: {surface2};
+    color: {teks};
+    border-radius: 12px;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid transparent;
+}}
+QSpinBox:focus {{
+    border: 1.5px solid {aksen};
+}}
+QSpinBox:disabled {{
+    color: {muted};
+}}
+QSpinBox::up-button, QSpinBox::down-button {{
+    width: 0px;
+    height: 0px;
+    border: none;
+    subcontrol-origin: border;
+}}
+
 /* Scrollbar Styling */
 QScrollBar:vertical {{
     background-color: transparent;
@@ -349,6 +483,7 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
         warn=theme["warn"],
         danger=theme["danger"],
         danger_bg=theme["danger-bg"],
+        muted_disabled=muted_disabled,
         sidebar_border=sidebar_border,
         card_border=card_border,
     )

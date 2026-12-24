@@ -12,7 +12,15 @@ import config
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication
 from ui.icons import load_app_icon
-from ui.main_window import MainWindow
+from ui.main_window import (
+    MainWindow,
+    PAGE_ANALYSIS,
+    PAGE_CREDITS,
+    PAGE_PROCESS,
+    PAGE_PROJECTS,
+    PAGE_SETTINGS,
+    PAGE_WEBODM,
+)
 from version import APP_NAME, __version__
 
 
@@ -22,7 +30,7 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
     secara teratur dan otomatis mengambil screenshot bila auto_capture=True.
     """
     page = window.page_process
-    window.switch_page(1)  # Buka halaman Proses ODM
+    window.switch_page(PAGE_PROCESS)  # Buka halaman Proses ODM
 
     # Mock combo project data jika belum ada proyek
     if page.combo_project.count() == 0 or not page.combo_project.currentData():
@@ -120,7 +128,7 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
         window.grab().save(os.path.join(docs_dir, "qt-b-gagal-terang.png"))
 
         # 5. Capture Halaman Proyek (Gelap & Terang)
-        window.switch_page(0)
+        window.switch_page(PAGE_PROJECTS)
         window.page_projects.entry_name.setText("SurveiLahan_BlokA")
         window.apply_theme("dark")
         QApplication.processEvents()
@@ -130,8 +138,14 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-c-proyek-terang.png"))
 
-        # 6. Capture Halaman WebODM (Gelap & Terang)
-        window.switch_page(2)
+        # 6. Capture Halaman Analisis Hasil (Gelap)
+        window.switch_page(PAGE_ANALYSIS)
+        window.apply_theme("dark")
+        QApplication.processEvents()
+        window.grab().save(os.path.join(docs_dir, "analisis-gelap.png"))
+
+        # 7. Capture Halaman WebODM (Gelap & Terang)
+        window.switch_page(PAGE_WEBODM)
         window.page_webodm.set_server_state("running")
         window.page_webodm.log_view.append_log_line("Menyiapkan container WebODM (GPU Mode)...")
         window.page_webodm.log_view.append_log_line("Starting webapp_1, db_1, worker_1, broker_1...")
@@ -144,8 +158,8 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-d-webodm-terang.png"))
 
-        # 7. Capture Halaman Pengaturan (Gelap & Terang)
-        window.switch_page(3)
+        # 8. Capture Halaman Pengaturan (Gelap & Terang)
+        window.switch_page(PAGE_SETTINGS)
         window.apply_theme("dark")
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-d-pengaturan-gelap.png"))
@@ -154,8 +168,8 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-d-pengaturan-terang.png"))
 
-        # 8. Capture Halaman Kredit & ODM (Gelap & Terang)
-        window.switch_page(4)
+        # 9. Capture Halaman Kredit & ODM (Gelap & Terang)
+        window.switch_page(PAGE_CREDITS)
         window.apply_theme("dark")
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-d-kredit-gelap.png"))
@@ -164,7 +178,7 @@ def run_demo_simulation(window: MainWindow, auto_capture: bool = False):
         QApplication.processEvents()
         window.grab().save(os.path.join(docs_dir, "qt-d-kredit-terang.png"))
 
-        print("[DEMO] Berkas screenshot berhasil disimpan ke docs/design/qt-b-*.png, qt-c-*.png, & qt-d-*.png")
+        print("[DEMO] Berkas screenshot berhasil disimpan ke docs/design/qt-b-*.png, qt-c-*.png, analisis-gelap.png, & qt-d-*.png")
         QTimer.singleShot(500, QApplication.instance().quit)
     else:
         # Alur simulasi interaktif berjalan perlahan

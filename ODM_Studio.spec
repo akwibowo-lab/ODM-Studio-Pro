@@ -1,12 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-datas = [('assets', 'assets')]
+datas = [
+    ('assets', 'assets'),
+    ('postproc_scripts/*.py', 'postproc_scripts'),
+]
 binaries = []
 hiddenimports = [
     'config',
     'version',
     'log_parser',
     'odm_engine',
+    'postproc',
+    'koordinat',
+    'laporan_kualitas',
+    'batch_queue',
     'shortcuts',
     'photo_validator',
     'eta_estimator',
@@ -23,6 +30,7 @@ hiddenimports = [
     'ui.pages',
     'ui.pages.projects_page',
     'ui.pages.process_page',
+    'ui.pages.analysis_page',
     'ui.pages.webodm_page',
     'ui.pages.settings_page',
     'ui.pages.credits_page',

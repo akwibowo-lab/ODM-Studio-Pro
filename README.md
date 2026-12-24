@@ -29,6 +29,8 @@ ODM Studio Pro adalah aplikasi desktop berbasis PySide6 yang dirancang khusus un
 | --- | --- |
 | ![WebODM — Mode Gelap](docs/screenshots/webodm-gelap.png) | ![Pengaturan — Mode Gelap](docs/screenshots/pengaturan-gelap.png) |
 
+![Analisis Hasil — Mode Gelap](docs/screenshots/analisis-gelap.png)
+
 ---
 
 ## Fitur Utama
@@ -61,6 +63,11 @@ ODM Studio Pro adalah aplikasi desktop berbasis PySide6 yang dirancang khusus un
   - Pemantauan metrik perangkat keras secara langsung selama pemrosesan: beban GPU NVIDIA, VRAM, RAM sistem, dan sisa kapasitas disk.
   - Panel log real-time (`LogView`) dengan pembersihan kode ANSI, filter level (`Semua`, `Peringatan`, `Error`), salin sesuai filter aktif ke papan klip, dan simpan ke berkas `.txt`.
   - Notifikasi Windows dan kedip taskbar saat proses selesai atau gagal ketika jendela aplikasi sedang tidak aktif.
+
+- **Analisis Hasil (Pascapemrosesan)**
+  - Konversi sistem koordinat (`ortho`, `dsm`, `dtm`, `pointcloud`) ke DGN95 TM-3, WGS 84 UTM, atau EPSG kustom beserta opsi geoid EGM2008; pembuatan garis kontur (DXF, SHP, GeoJSON, KML, GPKG); ekstraksi titik tinggi (DXF, CSV); dan ringkasan laporan kualitas (`stats.json` & `report.pdf`).
+  - Berjalan di dalam container image ODM yang sudah terpasang (mendukung ODM 3.5.x dan 3.6.x) tanpa dependensi Windows tambahan. Seluruh berkas keluaran disimpan di `<proyek>/odm_studio/`.
+  - *Catatan ketelitian*: konversi WGS 84 ke DGN95 memakai parameter bawaan dengan ketelitian sekitar 1 m (untuk ketelitian sentimeter, gunakan GCP dalam sistem tujuan). Koreksi geoid EGM2008 membutuhkan internet saat pertama kali dipakai di lokasi tersebut. Jangan aktifkan geoid bila tinggi GCP proyek sudah ortometrik (di atas geoid).
 
 - **Pemeriksaan Diagnostik Sistem & Wizard First-Run**
   - Wizard setup awal otomatis saat aplikasi pertama kali dijalankan bila folder workspace belum diatur.
@@ -104,9 +111,13 @@ ODM_Studio_App/
 ├── batch_queue.py            # Manajemen antrean pemrosesan multi-proyek (Batch Queue)
 ├── config.py                 # Konfigurasi portabel, pembacaan config.json, tema, & deteksi path
 ├── eta_estimator.py          # Estimator sisa waktu (ETA) berbasis bobot tahap & riwayat lokal
+├── koordinat.py              # Daftar CRS Indonesia (TM-3/UTM), saran zona, & validasi EPSG
+├── laporan_kualitas.py       # Pembacaan ringkasan stats.json, luas bounds GeoJSON, & report.pdf
 ├── log_parser.py             # Fungsi murni: pembersihan ANSI & kalkulasi progres tahapan log ODM
 ├── odm_engine.py             # Orkestrasi Docker CLI, runner proses streaming, & diagnostik sistem
 ├── photo_validator.py        # Validasi dataset foto sebelum proses (jumlah, EXIF GPS, resolusi, duplikat)
+├── postproc.py               # Orkestrasi container pascapemrosesan & cek kemampuan image ODM
+├── postproc_scripts/         # Skrip GDAL/NumPy/pyproj/PDAL di dalam container ODM
 ├── projects.py               # Manajemen folder proyek, status, & konverter KMZ Google Earth
 ├── report_sanitizer.py       # Sanitasi log/benchmark anonim & pengirim laporan HTTPS
 ├── system_monitor.py         # Pemantau metrik GPU/VRAM (nvidia-smi), RAM, & Disk di worker thread
@@ -120,6 +131,7 @@ ODM_Studio_App/
 │   └── pages/                # Halaman fitur utama
 │       ├── projects_page.py  # Halaman daftar proyek & pembuatan proyek baru
 │       ├── process_page.py   # Halaman eksekusi proses ODM (5 kondisi mesin status)
+│       ├── analysis_page.py  # Halaman Analisis Hasil (Koordinat, Kontur, Titik Tinggi, & kualitas)
 │       ├── webodm_page.py    # Halaman manajemen server WebODM & log real-time
 │       ├── settings_page.py  # Halaman pengaturan direktori, diagnostik, tema, & pintasan
 │       └── credits_page.py   # Halaman informasi pengembang & atribusi GPLv3 OpenDroneMap
@@ -189,6 +201,7 @@ Pakai berkas ini dengan cara menaruhnya di folder sendiri (mis. `D:\Aplikasi\ODM
 - [x] Fitur antrean pemrosesan multi-proyek (*Batch Queue Processing*).
 - [x] Estimasi sisa waktu pemrosesan (*ETA Estimator*).
 - [x] Kirim laporan bug dan benchmark anonim dari dalam aplikasi.
+- [x] Analisis Hasil pascapemrosesan (transformasi koordinat + EGM2008, garis kontur, titik tinggi, dan ringkasan kualitas).
 
 ---
 

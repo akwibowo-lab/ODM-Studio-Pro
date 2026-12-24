@@ -749,7 +749,7 @@ class LogView(QFrame):
         else:
             self._auto_scroll = False
 
-    def append_log_line(self, line: str):
+    def append_log_line(self, line: str, level: str | None = None):
         """Memproses baris log baru, membedah level, dan menambahkannya."""
         from datetime import datetime
         from log_parser import strip_ansi
@@ -759,30 +759,44 @@ class LogView(QFrame):
             return
 
         ts = datetime.now().strftime("%H:%M:%S")
-        lower = clean_text.lower()
-
-        is_debug_line = (
-            " debug:" in lower
-            or lower.startswith("debug:")
-            or "[debug]" in lower
-            or "matches: failed" in lower
-        )
-        if is_debug_line:
-            level = "INFO"
-            color_hex = "#3DD68C"
-        elif "error" in lower or "fatal" in lower or "exception" in lower or "fail" in lower:
-            level = "ERROR"
-            color_hex = "#FF7A7A"
-        elif "warning" in lower or "warn" in lower:
-            level = "WARN"
-            color_hex = "#F5B94A"
+        if level is not None:
+            norm_level = level.upper()
+            if norm_level == "WARNING":
+                norm_level = "WARN"
+            if norm_level == "ERROR":
+                resolved_level = "ERROR"
+                color_hex = "#FF7A7A"
+            elif norm_level == "WARN":
+                resolved_level = "WARN"
+                color_hex = "#F5B94A"
+            else:
+                resolved_level = "INFO"
+                color_hex = "#3DD68C"
         else:
-            level = "INFO"
-            color_hex = "#3DD68C"
+            lower = clean_text.lower()
+
+            is_debug_line = (
+                " debug:" in lower
+                or lower.startswith("debug:")
+                or "[debug]" in lower
+                or "matches: failed" in lower
+            )
+            if is_debug_line:
+                resolved_level = "INFO"
+                color_hex = "#3DD68C"
+            elif "error" in lower or "fatal" in lower or "exception" in lower or "fail" in lower:
+                resolved_level = "ERROR"
+                color_hex = "#FF7A7A"
+            elif "warning" in lower or "warn" in lower:
+                resolved_level = "WARN"
+                color_hex = "#F5B94A"
+            else:
+                resolved_level = "INFO"
+                color_hex = "#3DD68C"
 
         entry = {
             "time": ts,
-            "level": level,
+            "level": resolved_level,
             "color": color_hex,
             "text": clean_text,
         }
@@ -791,7 +805,7 @@ class LogView(QFrame):
             self._raw_entries.pop(0)
 
         # Cek apakah baris ini lolos filter saat ini
-        if self._matches_filter(level):
+        if self._matches_filter(resolved_level):
             self._render_line(entry)
 
     def _matches_filter(self, level: str) -> bool:

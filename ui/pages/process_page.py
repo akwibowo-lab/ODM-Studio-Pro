@@ -12,7 +12,7 @@ import os
 import subprocess
 import threading
 import time
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Callable
 
 from PySide6.QtCore import Qt, QObject, Signal, QTimer
 from PySide6.QtWidgets import (
@@ -95,12 +95,20 @@ class ProcessPage(QWidget):
     """
 
     open_prereq_wizard_requested = Signal()
+    open_analysis_requested = Signal(str)
     # (status, judul, pesan) untuk notifikasi desktop; status: "success" | "failed"
     run_finished = Signal(str, str, str)
 
-    def __init__(self, parent: QWidget | None = None, is_demo_mode: bool = False):
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        is_demo_mode: bool = False,
+        is_other_busy: Optional[Callable[[], bool]] = None,
+    ):
         super().__init__(parent)
         self.is_demo_mode = is_demo_mode
+        self._is_other_busy = is_other_busy
+        self._last_finished_project: Optional[str] = None
 
         # State data
         self.workspace_dir = config.load_config().get("workspace_dir") or config.get_default_workspace()
@@ -551,13 +559,18 @@ class ProcessPage(QWidget):
         succ_layout.addWidget(succ_info_box)
         succ_layout.addStretch()
 
-        # Action Buttons Selesai (2 baris agar tidak meluber di ukuran jendela default)
+        # Action Buttons Selesai (baris penuh untuk aksi utama agar tidak meluber)
         btn_succ_col = QVBoxLayout()
         btn_succ_col.setSpacing(10)
 
         self.btn_open_kmz = PrimaryButton("Buka KMZ", self.view_success)
         self.btn_open_kmz.clicked.connect(self.open_kmz_file)
         btn_succ_col.addWidget(self.btn_open_kmz)
+
+        self.btn_open_analysis = SecondaryButton("Analisis Hasil", self.view_success)
+        self.btn_open_analysis.setToolTip("Buka halaman Analisis Hasil untuk proyek yang baru selesai")
+        self.btn_open_analysis.clicked.connect(self._on_open_analysis_clicked)
+        btn_succ_col.addWidget(self.btn_open_analysis)
 
         btn_succ_secondary = QHBoxLayout()
         btn_succ_secondary.setSpacing(12)
@@ -577,6 +590,7 @@ class ProcessPage(QWidget):
         self.btn_report_succ.setToolTip("Kirim laporan benchmark anonim tanpa path lokal atau nama proyek")
         self.btn_report_succ.clicked.connect(lambda: self.open_report_dialog("benchmark"))
         btn_succ_col.addWidget(self.btn_report_succ)
+
         succ_layout.addLayout(btn_succ_col)
         self.right_stack.addWidget(self.view_success)  # index 2
 
@@ -760,6 +774,39 @@ class ProcessPage(QWidget):
 
         self.combo_project.blockSignals(False)
         self._update_header_project_info(selected_proj)
+
+    def set_other_busy_check(self, check_fn: Optional[Callable[[], bool]]):
+        """Menetapkan callable pengecek kesibukan halaman lain (mutual exclusion)."""
+        self._is_other_busy = check_fn
+
+    def is_busy(self) -> bool:
+        """True bila proses ODM tunggal atau antrean batch sedang berjalan."""
+        return self.current_state == "running" or self.batch_queue.is_active
+
+    def _refuse_if_other_busy(self, for_queue: bool = False) -> bool:
+        """Menolak eksekusi ODM bila Analisis Hasil sedang berjalan."""
+        if self._is_other_busy is not None and self._is_other_busy():
+            msg = (
+                "Tidak dapat menjalankan ODM saat Analisis Hasil sedang berjalan. "
+                "Tunggu hingga analisis selesai atau hentikan terlebih dahulu."
+            )
+            self.lbl_start_warning.setText(msg)
+            self.lbl_start_warning.setVisible(True)
+            if for_queue and hasattr(self, "lbl_queue_summary"):
+                self.lbl_queue_summary.setText(msg)
+            self.log_view.append_log_line(f"[WARN] {msg}")
+            return True
+        return False
+
+    def _on_open_analysis_clicked(self):
+        proj_name = (
+            self._last_finished_project
+            or self._active_project_name
+            or self.combo_project.currentData()
+            or ""
+        )
+        if proj_name:
+            self.open_analysis_requested.emit(proj_name)
 
     def get_running_project_name(self) -> Optional[str]:
         """Mengembalikan nama proyek yang sedang aktif diproses, atau None."""
@@ -1000,6 +1047,8 @@ class ProcessPage(QWidget):
 
     def request_start(self):
         """Tombol Jalankan: periksa foto dulu di thread kerja, lalu mulai bila aman atau pengguna setuju."""
+        if self._refuse_if_other_busy():
+            return
         proj_name = self.combo_project.currentData()
         if not proj_name:
             return
@@ -1081,6 +1130,8 @@ class ProcessPage(QWidget):
 
     def start_processing(self):
         """Memulai proses rekonstruksi ODM untuk satu proyek terpilih."""
+        if self._refuse_if_other_busy():
+            return
         proj_name = self.combo_project.currentData()
         if not proj_name:
             return
@@ -1316,6 +1367,7 @@ class ProcessPage(QWidget):
         elif exit_code == 0:
             if self.eta_estimator is not None and not self.is_demo_mode:
                 self.eta_estimator.record_completion()
+            self._last_finished_project = self._active_project_name or self.combo_project.currentData()
             self.set_page_state("success")
             self.log_view.append_log_line("[SUCCESS] Proses ODM selesai dengan exit code 0.")
             self.lbl_succ_duration.setText(f"Total Waktu Pemrosesan: {duration_str}")
@@ -1723,6 +1775,8 @@ class ProcessPage(QWidget):
 
     def start_batch_queue(self):
         """Memulai eksekusi seluruh item menunggu di antrean secara berurutan."""
+        if self._refuse_if_other_busy(for_queue=True):
+            return
         if self.current_state == "running" or self.batch_queue.is_active:
             return
         if not self.system_ready_to_run and not self.is_demo_mode:
@@ -1855,6 +1909,7 @@ class ProcessPage(QWidget):
         if self.batch_queue.stop_requested:
             self.set_page_state("stopped")
         elif s[STATUS_SUCCESS] > 0:
+            self._last_finished_project = self._active_project_name
             self.set_page_state("success")
             summary_msg = (
                 f"{s[STATUS_SUCCESS]} berhasil, {s[STATUS_FAILED]} gagal, "
