@@ -119,7 +119,15 @@ def test_main_window_instantiation_and_navigation(qapp, tmp_path, monkeypatch):
     test_cfg_file = str(tmp_path / "config.json")
     monkeypatch.setattr(config, "CONFIG_FILE", test_cfg_file)
 
-    from ui.main_window import MainWindow
+    from ui.main_window import (
+        MainWindow,
+        PAGE_ANALYSIS,
+        PAGE_CREDITS,
+        PAGE_PROCESS,
+        PAGE_PROJECTS,
+        PAGE_SETTINGS,
+        PAGE_WEBODM,
+    )
 
     window = MainWindow()
     window.show()
@@ -128,13 +136,25 @@ def test_main_window_instantiation_and_navigation(qapp, tmp_path, monkeypatch):
     assert window.width() >= 1100
     assert window.height() >= 720
 
-    # Navigasi halaman 0 sampai 4
-    for i in range(5):
-        window.switch_page(i)
-        assert window.stack.currentIndex() == i
-        assert window.nav_buttons[i].property("active") == "true"
+    # Navigasi seluruh halaman sesuai konstanta bernama
+    expected_pages = [
+        (PAGE_PROJECTS, window.page_projects),
+        (PAGE_PROCESS, window.page_process),
+        (PAGE_ANALYSIS, window.page_analysis),
+        (PAGE_WEBODM, window.page_webodm),
+        (PAGE_SETTINGS, window.page_settings),
+        (PAGE_CREDITS, window.page_credits),
+    ]
+    assert window.stack.count() == len(expected_pages)
+    assert len(window.nav_buttons) == len(expected_pages)
+
+    for page_idx, expected_widget in expected_pages:
+        window.switch_page(page_idx)
+        assert window.stack.currentIndex() == page_idx
+        assert window.stack.currentWidget() is expected_widget
+        assert window.nav_buttons[page_idx].property("active") == "true"
         for other_idx, other_btn in enumerate(window.nav_buttons):
-            if other_idx != i:
+            if other_idx != page_idx:
                 assert other_btn.property("active") == "false"
 
     # Pengujian pergantian tema
@@ -201,9 +221,11 @@ def test_sidebar_collapse_rail_preserves_navigation_and_theme(qapp, tmp_path, mo
     assert window.current_theme != initial_theme
 
     # Navigasi tetap berjalan saat ciut
-    window.nav_buttons[2].click()
-    assert window.stack.currentIndex() == 2
-    assert window.nav_buttons[2].property("active") == "true"
+    from ui.main_window import PAGE_ANALYSIS
+
+    window.nav_buttons[PAGE_ANALYSIS].click()
+    assert window.stack.currentIndex() == PAGE_ANALYSIS
+    assert window.nav_buttons[PAGE_ANALYSIS].property("active") == "true"
 
     window.close()
 

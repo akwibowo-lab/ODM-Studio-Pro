@@ -25,6 +25,7 @@ import odm_engine
 from ui.first_run_wizard import FirstRunWizardDialog, should_show_first_run_wizard
 from ui.icons import get_app_logo_pixmap, get_svg_icon, get_svg_pixmap, load_app_icon
 from ui.pages import (
+    AnalysisPage,
     CreditsPage,
     ProcessPage,
     ProjectsPage,
@@ -35,6 +36,13 @@ from ui.theme import THEMES, build_qss
 from ui.widgets import NavButton, ToggleSwitch
 from PySide6.QtCore import QObject, Signal, QTimer
 from PySide6.QtWidgets import QMessageBox
+
+PAGE_PROJECTS = 0
+PAGE_PROCESS = 1
+PAGE_ANALYSIS = 2
+PAGE_WEBODM = 3
+PAGE_SETTINGS = 4
+PAGE_CREDITS = 5
 
 
 class DockerStatusSignals(QObject):
@@ -123,6 +131,7 @@ class MainWindow(QMainWindow):
         self.nav_specs = [
             ("Proyek", "folder"),
             ("Proses ODM", "process"),
+            ("Analisis Hasil", "analysis"),
             ("WebODM", "webodm"),
             ("Pengaturan", "settings"),
             ("Kredit && ODM", "credits"),
@@ -229,16 +238,28 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget(root)
         self.page_projects = ProjectsPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_process = ProcessPage(self.stack, is_demo_mode=self.is_demo_mode)
+        self.page_analysis = AnalysisPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_webodm = WebODMPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_settings = SettingsPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_credits = CreditsPage(self.stack)
 
+        # Mutual exclusion via callable tanpa impor antar halaman
+        self.page_process.set_other_busy_check(self.page_analysis.is_busy)
+        self.page_analysis.set_other_busy_check(self.page_process.is_busy)
+
+        self._last_notified_page = PAGE_PROCESS
         self.page_projects.open_in_process_requested.connect(self._on_open_project_in_process)
         self.page_projects.add_to_queue_requested.connect(self._on_add_project_to_queue)
         self.page_projects.workspace_changed.connect(self._on_workspace_changed)
         self.page_projects.projects_refreshed.connect(self._on_projects_refreshed)
         self.page_process.open_prereq_wizard_requested.connect(self.open_prerequisite_wizard)
-        self.page_process.run_finished.connect(self.notify_run_finished)
+        self.page_process.open_analysis_requested.connect(self._on_open_project_in_analysis)
+        self.page_process.run_finished.connect(
+            lambda s, t, m: self.notify_run_finished(s, t, m, page_index=PAGE_PROCESS)
+        )
+        self.page_analysis.run_finished.connect(
+            lambda s, t, m: self.notify_run_finished(s, t, m, page_index=PAGE_ANALYSIS)
+        )
         self.tray_icon = None  # dibuat saat notifikasi pertama
         self.page_settings.workspace_changed.connect(self._on_workspace_changed)
         self.page_settings.webodm_path_changed.connect(self._on_webodm_path_changed)
@@ -246,11 +267,12 @@ class MainWindow(QMainWindow):
         self.page_settings.processing_mode_changed.connect(self._on_processing_mode_changed)
         self.page_webodm.webodm_path_changed.connect(self._on_webodm_path_changed)
 
-        self.stack.addWidget(self.page_projects)  # 0
-        self.stack.addWidget(self.page_process)   # 1
-        self.stack.addWidget(self.page_webodm)    # 2
-        self.stack.addWidget(self.page_settings)  # 3
-        self.stack.addWidget(self.page_credits)   # 4
+        self.stack.addWidget(self.page_projects)  # PAGE_PROJECTS (0)
+        self.stack.addWidget(self.page_process)   # PAGE_PROCESS  (1)
+        self.stack.addWidget(self.page_analysis)  # PAGE_ANALYSIS (2)
+        self.stack.addWidget(self.page_webodm)    # PAGE_WEBODM   (3)
+        self.stack.addWidget(self.page_settings)  # PAGE_SETTINGS (4)
+        self.stack.addWidget(self.page_credits)   # PAGE_CREDITS  (5)
 
         root_layout.addWidget(self.stack, stretch=1)
 
@@ -270,7 +292,7 @@ class MainWindow(QMainWindow):
             self._init_first_run_wizard()
 
         # Inisialisasi halaman aktif dan tampilan tema
-        self.switch_page(0)
+        self.switch_page(PAGE_PROJECTS)
         self.apply_theme(self.current_theme)
         self.check_docker_async()
 
@@ -409,8 +431,16 @@ class MainWindow(QMainWindow):
         self.btn_logo_toggle.setToolTip(label)
         self.btn_logo_toggle.setAccessibleName(label)
 
-    def notify_run_finished(self, status: str, title: str, message: str):
+    def notify_run_finished(
+        self,
+        status: str,
+        title: str,
+        message: str,
+        page_index: int | None = None,
+    ):
         """Notifikasi Windows dan kedip taskbar saat proses selesai atau gagal, bila jendela tidak sedang dilihat."""
+        if page_index is not None:
+            self._last_notified_page = page_index
         if self.isActiveWindow():
             return
         QApplication.alert(self)
@@ -428,7 +458,7 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.raise_()
         self.activateWindow()
-        self.switch_page(1)
+        self.switch_page(self._last_notified_page)
 
     def switch_page(self, index: int):
         """Berpindah ke halaman indeks tertentu dan memperbarui state NavButton."""
@@ -436,7 +466,7 @@ class MainWindow(QMainWindow):
             self.stack.setCurrentIndex(index)
             for idx, btn in enumerate(self.nav_buttons):
                 btn.set_active(idx == index)
-            if index == 0 and hasattr(self.page_projects, "refresh_project_list"):
+            if index == PAGE_PROJECTS and hasattr(self.page_projects, "refresh_project_list"):
                 if hasattr(self.page_projects, "set_active_project") and hasattr(
                     self.page_process, "get_running_project_name"
                 ):
@@ -444,7 +474,7 @@ class MainWindow(QMainWindow):
                         self.page_process.get_running_project_name()
                     )
                 self.page_projects.refresh_project_list()
-            elif index == 1:
+            elif index == PAGE_PROCESS:
                 if (
                     hasattr(self.page_process, "refresh_projects")
                     and self.page_process.current_state != "running"
@@ -452,25 +482,39 @@ class MainWindow(QMainWindow):
                     self.page_process.refresh_projects()
                 if hasattr(self.page_process, "run_system_checks_async"):
                     self.page_process.run_system_checks_async()
-            elif index == 3 and hasattr(self.page_settings, "run_diagnostics_async"):
+            elif index == PAGE_ANALYSIS:
+                if (
+                    hasattr(self.page_analysis, "refresh_projects")
+                    and not self.page_analysis.is_busy()
+                ):
+                    self.page_analysis.refresh_projects()
+            elif index == PAGE_SETTINGS and hasattr(self.page_settings, "run_diagnostics_async"):
                 self.page_settings.run_diagnostics_async()
 
     def _on_open_project_in_process(self, project_name: str):
         """Beralih ke halaman Proses ODM dengan proyek yang dipilih."""
         if hasattr(self.page_process, "select_project"):
             self.page_process.select_project(project_name)
-        self.switch_page(1)
+        self.switch_page(PAGE_PROCESS)
+
+    def _on_open_project_in_analysis(self, project_name: str):
+        """Beralih ke halaman Analisis Hasil dengan proyek selesai yang dipilih."""
+        if hasattr(self.page_analysis, "select_project"):
+            self.page_analysis.select_project(project_name)
+        self.switch_page(PAGE_ANALYSIS)
 
     def _on_add_project_to_queue(self, project_name: str):
         """Menambahkan proyek dari halaman Proyek ke antrean batch dan membuka Proses ODM."""
         if hasattr(self.page_process, "add_project_to_queue"):
             self.page_process.add_project_to_queue(project_name)
-        self.switch_page(1)
+        self.switch_page(PAGE_PROCESS)
 
     def _on_projects_refreshed(self):
-        """Menyinkronkan daftar proyek di halaman Proses ODM setelah refresh manual."""
+        """Menyinkronkan daftar proyek di halaman Proses ODM & Analisis Hasil setelah refresh manual."""
         if hasattr(self.page_process, "refresh_projects") and self.page_process.current_state != "running":
             self.page_process.refresh_projects()
+        if hasattr(self.page_analysis, "refresh_projects") and not self.page_analysis.is_busy():
+            self.page_analysis.refresh_projects()
 
     def _on_workspace_changed(self, new_workspace: str):
         """Menyinkronkan perubahan workspace ke seluruh halaman terkait."""
@@ -479,6 +523,8 @@ class MainWindow(QMainWindow):
             self.page_projects.refresh_project_list()
         if hasattr(self.page_process, "set_workspace"):
             self.page_process.set_workspace(new_workspace)
+        if hasattr(self.page_analysis, "set_workspace"):
+            self.page_analysis.set_workspace(new_workspace)
         if hasattr(self.page_webodm, "set_workspace"):
             self.page_webodm.set_workspace(new_workspace)
         if hasattr(self.page_settings, "set_workspace") and self.page_settings.workspace_dir != new_workspace:
@@ -574,6 +620,8 @@ class MainWindow(QMainWindow):
 
         if hasattr(self, "page_settings") and hasattr(self.page_settings, "sync_theme_from_external"):
             self.page_settings.sync_theme_from_external(theme_name)
+        if hasattr(self, "page_analysis") and hasattr(self.page_analysis, "sync_theme"):
+            self.page_analysis.sync_theme(theme_name)
 
         # Perbarui logo header sidebar sesuai tema aktif
         self.logo_label.setPixmap(
@@ -600,6 +648,7 @@ class MainWindow(QMainWindow):
         for page in [
             self.page_projects,
             self.page_process,
+            self.page_analysis,
             self.page_webodm,
             self.page_settings,
             self.page_credits,
@@ -609,7 +658,7 @@ class MainWindow(QMainWindow):
                     child.set_light_shadow(not is_dark)
 
     def closeEvent(self, event):
-        """Menangani konfirmasi penutupan jendela saat proses ODM sedang berjalan."""
+        """Menangani konfirmasi penutupan jendela saat proses ODM atau Analisis Hasil sedang berjalan."""
         if hasattr(self, "page_process") and self.page_process.current_state == "running":
             reply = QMessageBox.question(
                 self,
@@ -623,9 +672,35 @@ class MainWindow(QMainWindow):
                 self.docker_timer.stop()
                 if hasattr(self.page_process, "cleanup_for_exit"):
                     self.page_process.cleanup_for_exit()
+                if hasattr(self.page_analysis, "cleanup_for_exit"):
+                    self.page_analysis.cleanup_for_exit()
                 # docker stop bisa memakan hingga 20 detik. Jalankan di thread non-daemon:
                 # jendela langsung tertutup, dan Python menunggu thread ini selesai sebelum keluar.
                 stopper = threading.Thread(target=self.page_process.runner.stop, daemon=False)
+                stopper.start()
+                stopper.join(timeout=0.5)
+                if self.first_run_wizard is not None:
+                    self.first_run_wizard.close()
+                event.accept()
+            else:
+                event.ignore()
+        elif hasattr(self, "page_analysis") and self.page_analysis.is_busy():
+            reply = QMessageBox.question(
+                self,
+                "Analisis Hasil Sedang Berjalan",
+                "Proses analisis hasil masih berjalan di latar belakang.\n"
+                "Apakah Anda ingin menghentikan proses dan keluar dari aplikasi?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply == QMessageBox.Yes:
+                self.docker_timer.stop()
+                if hasattr(self.page_process, "cleanup_for_exit"):
+                    self.page_process.cleanup_for_exit()
+                self.page_analysis.cleanup_for_exit()
+                stopper = threading.Thread(
+                    target=self.page_analysis.stop_runner_blocking, daemon=False
+                )
                 stopper.start()
                 stopper.join(timeout=0.5)
                 if self.first_run_wizard is not None:
@@ -637,6 +712,8 @@ class MainWindow(QMainWindow):
             self.docker_timer.stop()
             if hasattr(self, "page_process") and hasattr(self.page_process, "cleanup_for_exit"):
                 self.page_process.cleanup_for_exit()
+            if hasattr(self, "page_analysis") and hasattr(self.page_analysis, "cleanup_for_exit"):
+                self.page_analysis.cleanup_for_exit()
             if self.first_run_wizard is not None:
                 self.first_run_wizard.close()
             event.accept()
