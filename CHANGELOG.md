@@ -4,6 +4,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/). Ve
 
 ## [Belum dirilis]
 
+## [2.4.0] - 2026-12-24
+
+### Ditambahkan
+- **Menu Analisis Hasil**: halaman pascapemrosesan baru di sidebar serta tombol **Analisis Hasil** pada layar selesai Proses ODM untuk mengolah hasil proyek ODM yang telah selesai, tanpa dependensi Windows tambahan (seluruh pemrosesan geospasial berjalan di dalam container image ODM).
+- **Transformasi Sistem Koordinat & Geoid EGM2008**: reproyeksi `ortho`, `dsm`, `dtm`, dan `pointcloud` ke daftar CRS Indonesia (DGN95 TM-3 dan WGS 84 UTM dengan saran zona otomatis dari `coords.txt`) atau kode EPSG kustom, ditambah opsi konversi tinggi ke geoid EGM2008.
+- **Pembuatan Garis Kontur**: ekstraksi garis kontur 3D dari DTM/DSM dengan pengaturan interval, indeks tiap N garis, penghalusan DEM (`Tidak`, `Sedang`, `Kuat`), pilihan CRS & EGM2008, dan ekspor ke DXF, SHP, GeoJSON, KML, serta GPKG.
+- **Ekstraksi Titik Tinggi**: pengambilan sampel elevasi grid teratur dari DTM/DSM dengan pengaturan jarak titik, jumlah desimal, pilihan CRS & EGM2008, serta ekspor ke DXF dan CSV.
+- **Ringkasan Laporan Kualitas**: pembacaan metrik dari `odm_report/stats.json` dan luas area dari `odm_georeferenced_model.bounds.geojson`, daftar berkas keluaran terbaru di `<proyek>/odm_studio/`, serta tombol buka `report.pdf` dan folder hasil.
+- **Dukungan Image ODM 3.5.x & 3.6.x**: skrip pascapemrosesan mendukung tata letak image ODM 3.5.x maupun 3.6.x (pixi) serta fallback otomatis antara image GPU dan CPU.
+
+### Diperbaiki
+- Gaya global `QCheckBox`, `QRadioButton`, dan `QSpinBox` di `ui/theme.py` mengikuti token tema gelap/terang tanpa mewarisi warna aksen sistem Windows.
+
 ## [2.3.1] - 2026-12-08
 
 ### Diperbaiki

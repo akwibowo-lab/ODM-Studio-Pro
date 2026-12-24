@@ -29,6 +29,8 @@ ODM Studio Pro is a PySide6 desktop application built for drone surveyors, UAV p
 | --- | --- |
 | ![WebODM — Dark Mode](docs/screenshots/webodm-gelap.png) | ![Settings — Dark Mode](docs/screenshots/pengaturan-gelap.png) |
 
+![Results Analysis — Dark Mode](docs/screenshots/analisis-gelap.png)
+
 ---
 
 ## Key Features
@@ -61,6 +63,11 @@ ODM Studio Pro is a PySide6 desktop application built for drone surveyors, UAV p
   - Real-time hardware telemetry during processing: NVIDIA GPU load, VRAM, system RAM, and free disk space.
   - Live log viewer (`LogView`) with ANSI stripping, level filters (`All`, `Warnings`, `Errors`), filtered clipboard copy, and `.txt` export.
   - Windows taskbar flash and toast notification when processing finishes or fails in the background.
+
+- **Results Analysis (Post-Processing)**
+  - Reprojects `ortho`, `dsm`, `dtm`, and `pointcloud` to Indonesian CRS presets (DGN95 TM-3, WGS 84 UTM) or custom EPSG codes with optional EGM2008 geoid correction; generates contour lines (DXF, SHP, GeoJSON, KML, GPKG); extracts spot heights (DXF, CSV); and shows a quality report summary (`stats.json` & `report.pdf`).
+  - Runs inside the existing ODM Docker image (supports ODM 3.5.x and 3.6.x) with no extra Windows dependencies. All outputs are saved under `<proyek>/odm_studio/`.
+  - *Accuracy note*: WGS 84 to DGN95 conversion uses built-in parameters with roughly 1 m accuracy (use GCPs in the target CRS for centimeter-level accuracy). EGM2008 geoid correction needs internet the first time to fetch the geoid grid. Do not apply geoid correction when GCP heights are already orthometric.
 
 - **System Diagnostics & First-Run Wizard**
   - Automatic first-run setup wizard when no workspace folder is configured.
@@ -104,9 +111,13 @@ ODM_Studio_App/
 ├── batch_queue.py            # Sequential multi-project batch queue manager
 ├── config.py                 # Portable config, config.json I/O, theme, & path detection
 ├── eta_estimator.py          # Stage-weighted ETA estimator & local history
+├── koordinat.py              # Indonesian CRS catalog (TM-3/UTM), zone suggestion, & EPSG validation
+├── laporan_kualitas.py       # Quality summary parser for stats.json, bounds GeoJSON, & report.pdf
 ├── log_parser.py             # Pure functions: ANSI stripping & ODM stage progress parser
 ├── odm_engine.py             # Docker CLI orchestration, streaming runner, & diagnostics
 ├── photo_validator.py        # Pre-flight dataset validation (count, EXIF GPS, resolution, duplicates)
+├── postproc.py               # Post-processing Docker orchestration & ODM image capability check
+├── postproc_scripts/         # In-container GDAL/NumPy/pyproj/PDAL scripts
 ├── projects.py               # Project folder management, status, & Google Earth KMZ converter
 ├── report_sanitizer.py       # Anonymous log/benchmark sanitizer & HTTPS report sender
 ├── system_monitor.py         # Background GPU/VRAM (nvidia-smi), RAM, & Disk monitor
@@ -120,6 +131,7 @@ ODM_Studio_App/
 │   └── pages/                # Feature pages
 │       ├── projects_page.py  # Project list & new project creation
 │       ├── process_page.py   # ODM processing page (5-state machine)
+│       ├── analysis_page.py  # Results Analysis page (Coordinates, Contours, Spot Heights, & quality)
 │       ├── webodm_page.py    # WebODM server manager & live logs
 │       ├── settings_page.py  # Directory settings, diagnostics, theme, & shortcuts
 │       └── credits_page.py   # Developer info & OpenDroneMap GPLv3 attribution
@@ -187,6 +199,7 @@ or directly via `pyinstaller ODM_Studio.spec --noconfirm`. Output is written to 
 - [x] Multi-project Batch Queue Processing.
 - [x] Stage-calibrated ETA Estimator.
 - [x] Anonymous in-app bug and benchmark reporting.
+- [x] Results Analysis post-processing (CRS reprojection + EGM2008, contours, spot heights, and quality summary).
 
 ---
 
