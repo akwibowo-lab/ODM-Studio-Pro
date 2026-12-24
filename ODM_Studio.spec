@@ -1,12 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-datas = [('assets', 'assets')]
+datas = [
+    ('assets', 'assets'),
+    ('postproc_scripts/*.py', 'postproc_scripts'),
+]
 binaries = []
 hiddenimports = [
     'config',
     'version',
     'log_parser',
     'odm_engine',
+    'postproc',
+    'koordinat',
     'shortcuts',
     'photo_validator',
     'eta_estimator',
