@@ -1909,7 +1909,14 @@ class ProcessPage(QWidget):
         if self.batch_queue.stop_requested:
             self.set_page_state("stopped")
         elif s[STATUS_SUCCESS] > 0:
-            self._last_finished_project = self._active_project_name
+            self._last_finished_project = next(
+                (
+                    item.project_name
+                    for item in reversed(self.batch_queue.items)
+                    if item.status == STATUS_SUCCESS
+                ),
+                self._active_project_name,
+            )
             self.set_page_state("success")
             summary_msg = (
                 f"{s[STATUS_SUCCESS]} berhasil, {s[STATUS_FAILED]} gagal, "

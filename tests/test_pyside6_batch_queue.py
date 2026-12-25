@@ -186,3 +186,43 @@ def test_batch_queue_syncs_new_project_into_dropdown_and_running_label(qapp, tmp
 
         page.close()
 
+
+def test_batch_queue_open_analysis_targets_last_succeeded_project(
+    qapp, tmp_path, monkeypatch
+):
+    """Setelah batch sukses sebagian lalu item terakhir gagal, Analisis Hasil membuka proyek terakhir yang sukses."""
+    monkeypatch.setattr(config, "CONFIG_FILE", str(tmp_path / "config.json"))
+    ws = tmp_path / "workspace"
+    (ws / "2601-10_BlokOk" / "images").mkdir(parents=True)
+    (ws / "2601-11_BlokFail" / "images").mkdir(parents=True)
+    config.save_config({"workspace_dir": str(ws)})
+
+    page = ProcessPage(is_demo_mode=True)
+    page.set_workspace(str(ws))
+
+    assert page.add_project_to_queue("2601-10_BlokOk") is not None
+    assert page.add_project_to_queue("2601-11_BlokFail") is not None
+
+    emitted = []
+    page.open_analysis_requested.connect(emitted.append)
+
+    with patch("ui.pages.process_page.SystemMonitorWorker.start"):
+        page.start_batch_queue()
+        assert page._active_project_name == "2601-10_BlokOk"
+
+        # Proyek 1 sukses -> lanjut ke proyek 2
+        page._on_process_finished(0)
+        assert page.batch_queue.items[0].status == STATUS_SUCCESS
+        assert page._active_project_name == "2601-11_BlokFail"
+
+        # Proyek 2 gagal -> batch tetap masuk status sukses (1 berhasil, 1 gagal)
+        page._on_process_finished(1)
+        assert page.batch_queue.is_active is False
+        assert page.batch_queue.items[1].status == STATUS_FAILED
+        assert page.current_state == "success"
+
+        page.btn_open_analysis.click()
+        assert emitted == ["2601-10_BlokOk"]
+
+    page.close()
+
