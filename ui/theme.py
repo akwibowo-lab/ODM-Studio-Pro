@@ -362,18 +362,18 @@ QCheckBox::indicator:hover {{
     border: 1.5px solid {aksen};
 }}
 QCheckBox::indicator:checked {{
-    width: 8px;
-    height: 8px;
+    width: 15px;
+    height: 15px;
     border-radius: 5px;
-    background-color: {teks_di_aksen};
-    border: 5px solid {aksen};
+    background-color: {aksen};
+    border: 1.5px solid {aksen};
 }}
 QCheckBox::indicator:checked:hover {{
-    width: 10px;
-    height: 10px;
+    width: 15px;
+    height: 15px;
     border-radius: 5px;
-    background-color: {teks_di_aksen};
-    border: 4px solid {aksen};
+    background-color: {aksen};
+    border: 1.5px solid {aksen};
 }}
 QCheckBox::indicator:disabled {{
     width: 15px;
@@ -383,11 +383,11 @@ QCheckBox::indicator:disabled {{
     border: 1.5px solid {muted_disabled};
 }}
 QCheckBox::indicator:checked:disabled {{
-    width: 8px;
-    height: 8px;
+    width: 15px;
+    height: 15px;
     border-radius: 5px;
-    background-color: {surface2};
-    border: 5px solid {muted_disabled};
+    background-color: {muted_disabled};
+    border: 1.5px solid {muted_disabled};
 }}
 
 QRadioButton::indicator {{

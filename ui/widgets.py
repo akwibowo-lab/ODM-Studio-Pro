@@ -15,18 +15,100 @@ from PySide6.QtCore import (
     Property,
     Signal,
 )
-from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPaintEvent
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QIcon,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
+    QComboBox,
     QFrame,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
+    QSpinBox,
+    QStyle,
+    QStyleOptionButton,
     QVBoxLayout,
     QWidget,
 )
+
+from ui.theme import THEMES
+
+
+class NoWheelComboBox(QComboBox):
+    """QComboBox yang mengabaikan guliran roda mouse saat tertutup agar halaman yang bergulir."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        event.ignore()
+
+
+class NoWheelSpinBox(QSpinBox):
+    """QSpinBox yang mengabaikan guliran roda mouse agar guliran halaman tidak mengubah nilai."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        event.ignore()
+
+
+class CheckBox(QCheckBox):
+    """QCheckBox dengan tanda centang vektor antialias yang mengikuti tema dan lebar sesuai isi."""
+
+    def __init__(self, text: str = "", parent: QWidget | None = None):
+        super().__init__(text, parent)
+        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self._mark_color = QColor(THEMES["dark"]["teks-di-aksen"])
+        self._disabled_mark_color = QColor(THEMES["dark"]["muted"])
+
+    def sync_theme(self, theme: str | dict) -> None:
+        """Menyelaraskan warna tanda centang dengan token tema aktif."""
+        tokens = THEMES.get(theme, THEMES["dark"]) if isinstance(theme, str) else theme
+        self._mark_color = QColor(tokens["teks-di-aksen"])
+        self._disabled_mark_color = QColor(tokens["muted"])
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        if not self.isChecked():
+            return
+
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        ind = self.style().subElementRect(QStyle.SE_CheckBoxIndicator, opt, self)
+        if ind.isEmpty():
+            return
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        color = self._mark_color if self.isEnabled() else self._disabled_mark_color
+        pen = QPen(color, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+
+        r = QRectF(ind)
+        path = QPainterPath()
+        path.moveTo(r.left() + r.width() * 0.24, r.top() + r.height() * 0.52)
+        path.lineTo(r.left() + r.width() * 0.43, r.top() + r.height() * 0.72)
+        path.lineTo(r.left() + r.width() * 0.77, r.top() + r.height() * 0.30)
+        painter.drawPath(path)
+        painter.end()
 
 
 class Card(QFrame):

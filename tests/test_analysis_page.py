@@ -14,9 +14,17 @@ import threading
 import time
 
 import pytest
-from PySide6.QtCore import QEventLoop, QTimer
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QApplication, QMessageBox, QSpinBox
+from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QColor, QWheelEvent
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QMessageBox,
+    QSpinBox,
+    QStyle,
+    QStyleOptionButton,
+)
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
@@ -25,6 +33,7 @@ import odm_engine
 import postproc
 from ui.icons import get_svg_pixmap
 from ui.theme import THEMES, build_qss
+from ui.widgets import CheckBox, NoWheelComboBox, NoWheelSpinBox
 from ui.main_window import (
     MainWindow,
     PAGE_ANALYSIS,
@@ -1163,3 +1172,327 @@ def test_changing_tab_during_active_run_uses_started_tool(qapp, tmp_path, monkey
     assert "Koordinat selesai dengan kode keluar 0." in page.log_view.text_edit.toPlainText()
     assert page.lbl_outputs_section.text() == "BERKAS KELUARAN KOORDINAT"
     assert [name for name, _ in page._output_file_items] == ["ortho_EPSG23835.tif"]
+
+
+# =============================================================================
+# 5. PERINGATAN ZONA, ANTI-WHEEL, DAN TANDA CENTANG CHECKBOX (v2.4.1)
+# =============================================================================
+
+
+def test_zone_warning_visibility_selection_custom_and_project_change(qapp, tmp_path):
+    ws = tmp_path / "ws"
+    # Batam ~ lon 104.23, lat 1.06 -> UTM 48N (32648), TM-3 48.1 (23833)
+    _make_finished_project(
+        ws, "2611-06_Batam", coords_zone="WGS84 UTM 48N", coords_xy="414442 117100"
+    )
+    # Aceh ~ lon 95.3, lat 5.55 -> UTM 46N (32646), TM-3 46.2 (23830)
+    _make_finished_project(
+        ws, "2611-05_Aceh", coords_zone="WGS84 UTM 46N", coords_xy="754000 614000"
+    )
+    # Tanpa coords.txt -> lokasi tidak diketahui
+    _make_finished_project(ws, "2611-04_NoCoords", coords_zone="", coords_xy="")
+
+    page = AnalysisPage()
+    page.set_workspace(str(ws))
+    page.show()
+    qapp.processEvents()
+
+    # Default pada Batam (TM-3 48.1) -> tidak ada peringatan
+    assert page.combo_project.currentData() == "2611-06_Batam"
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+    assert not page.crs_kontur.lbl_zone_warning.isVisible()
+
+    # Pilih zona tidak cocok (32646) -> peringatan tampil dengan kode saran
+    assert page.crs_koordinat.select_epsg(32646)
+    qapp.processEvents()
+    assert page.crs_koordinat.lbl_zone_warning.isVisible()
+    warn_text = page.crs_koordinat.lbl_zone_warning.text()
+    assert "32648" in warn_text
+    assert "23833" in warn_text
+
+    # Pilih zona cocok (32648) -> peringatan hilang
+    assert page.crs_koordinat.select_epsg(32648)
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    # Ketik EPSG kustom: sebagian / tidak valid = tidak ada peringatan; tidak cocok = tampil
+    page.crs_koordinat.select_custom_epsg("326")
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    page.crs_koordinat.entry_epsg.setText("abc")
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    page.crs_koordinat.entry_epsg.setText("32646")
+    qapp.processEvents()
+    assert page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    page.crs_koordinat.entry_epsg.setText("4326")
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    page.crs_koordinat.entry_epsg.setText("EPSG:32646")
+    qapp.processEvents()
+    assert page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    # Kontur: 'Sama dengan proyek' tidak memunculkan peringatan
+    page.tool_segmented.set_current_index(1)
+    assert page.crs_kontur.select_epsg(32646)
+    qapp.processEvents()
+    assert page.crs_kontur.lbl_zone_warning.isVisible()
+    assert page.crs_kontur.select_epsg(None)
+    qapp.processEvents()
+    assert not page.crs_kontur.lbl_zone_warning.isVisible()
+
+    # Ganti proyek ke Aceh -> 32646 cocok, 32648 tidak cocok
+    page.tool_segmented.set_current_index(0)
+    page.select_project("2611-05_Aceh")
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+    assert page.crs_koordinat.select_epsg(32646)
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+    assert page.crs_koordinat.select_epsg(32648)
+    qapp.processEvents()
+    assert page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    # Ganti ke proyek tanpa lokasi -> tidak ada peringatan
+    page.select_project("2611-04_NoCoords")
+    assert page.crs_koordinat.select_epsg(32646)
+    qapp.processEvents()
+    assert not page.crs_koordinat.lbl_zone_warning.isVisible()
+
+    page.close()
+
+    # Mode demo juga meneruskan lokasi untuk peringatan zona
+    demo_page = AnalysisPage(is_demo_mode=True)
+    demo_page.show()
+    qapp.processEvents()
+    assert not demo_page.crs_koordinat.lbl_zone_warning.isVisible()
+    assert demo_page.crs_koordinat.select_epsg(32646)
+    qapp.processEvents()
+    assert demo_page.crs_koordinat.lbl_zone_warning.isVisible()
+    demo_page.close()
+
+
+def test_zone_mismatch_jalankan_confirmation(qapp, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    _make_finished_project(
+        ws, "2611-06_Batam", coords_zone="WGS84 UTM 48N", coords_xy="414442 117100"
+    )
+    _patch_odm_checks(monkeypatch)
+
+    page = AnalysisPage()
+    page.set_workspace(str(ws))
+
+    started = []
+    monkeypatch.setattr(
+        page.runner,
+        "start",
+        lambda cmd_list, on_line=None, on_finish=None, **kw: (
+            started.append(cmd_list),
+            on_finish(0) if on_finish else None,
+        ),
+    )
+
+    asked = []
+
+    def _ask_factory(reply):
+        def _fake_question(parent, title, text, buttons, default_button):
+            asked.append((title, text, buttons, default_button))
+            return reply
+
+        return _fake_question
+
+    # 1) Zona cocok -> tidak bertanya, langsung jalan
+    monkeypatch.setattr(QMessageBox, "question", _ask_factory(QMessageBox.No))
+    assert page.crs_koordinat.select_epsg(32648)
+    page.start_analysis()
+    assert _wait_until(lambda: not page.is_busy() and len(started) == 1)
+    assert asked == []
+
+    # 2) Validasi lain gagal dulu -> tidak bertanya soal zona
+    assert page.crs_koordinat.select_epsg(32646)
+    for cb in page.koord_file_checkboxes.values():
+        cb.setChecked(False)
+    page.start_analysis()
+    assert asked == []
+    assert not page.is_busy()
+    assert len(started) == 1
+    page.cb_koord_ortho.setChecked(True)
+
+    # 3) Zona tidak cocok + pilih No -> tidak mulai dan tidak busy
+    page.start_analysis()
+    assert len(asked) == 1
+    title, text, buttons, default_button = asked[-1]
+    assert title == "Periksa Zona Koordinat"
+    assert "32648" in text and "23833" in text
+    assert "Tetap lanjutkan?" in text
+    assert buttons == (QMessageBox.Yes | QMessageBox.No)
+    assert default_button == QMessageBox.No
+    assert not page.is_busy()
+    assert page.current_state != "running"
+    assert len(started) == 1
+
+    # 4) Zona tidak cocok + pilih Yes -> mulai dan selesai
+    monkeypatch.setattr(QMessageBox, "question", _ask_factory(QMessageBox.Yes))
+    page.start_analysis()
+    assert len(asked) == 2
+    assert _wait_until(lambda: not page.is_busy() and len(started) == 2)
+    assert page.current_state == "success"
+
+    # 5) Mode demo: perilaku konfirmasi sama
+    demo_page = AnalysisPage(is_demo_mode=True)
+    assert demo_page.crs_koordinat.select_epsg(32646)
+    monkeypatch.setattr(QMessageBox, "question", _ask_factory(QMessageBox.No))
+    demo_page.start_analysis()
+    assert len(asked) == 3
+    assert not demo_page.is_busy()
+    assert demo_page.current_state != "running"
+
+    monkeypatch.setattr(QMessageBox, "question", _ask_factory(QMessageBox.Yes))
+    demo_page.start_analysis()
+    assert len(asked) == 4
+    assert demo_page.is_busy()
+    assert _wait_until(lambda: not demo_page.is_busy(), timeout_ms=4000)
+    assert demo_page.current_state == "success"
+    demo_page.close()
+
+
+def test_wheel_ignored_on_all_combos_and_spinboxes(qapp, tmp_path):
+    ws = tmp_path / "ws"
+    _make_finished_project(ws, "2611-06_ProjA")
+    _make_finished_project(ws, "2611-05_ProjB")
+
+    analysis_page = AnalysisPage()
+    analysis_page.set_workspace(str(ws))
+
+    process_page = ProcessPage(is_demo_mode=True)
+    process_page.set_workspace(str(ws))
+
+    all_combos = [
+        *analysis_page.findChildren(QComboBox),
+        *process_page.findChildren(QComboBox),
+    ]
+    all_spins = [
+        *analysis_page.findChildren(QSpinBox),
+        *process_page.findChildren(QSpinBox),
+    ]
+
+    assert len(all_combos) >= 6
+    assert len(all_spins) >= 2
+
+    def _make_wheel_event(dy: int) -> QWheelEvent:
+        ev = QWheelEvent(
+            QPointF(5.0, 5.0),
+            QPointF(5.0, 5.0),
+            QPoint(0, 0),
+            QPoint(0, dy),
+            Qt.NoButton,
+            Qt.NoModifier,
+            Qt.NoScrollPhase,
+            False,
+        )
+        ev.accept()
+        return ev
+
+    for combo in all_combos:
+        assert isinstance(combo, NoWheelComboBox)
+        assert combo.count() >= 2
+        before_idx = combo.currentIndex()
+        before_text = combo.currentText()
+        for dy in (120, -120):
+            ev = _make_wheel_event(dy)
+            combo.wheelEvent(ev)
+            assert not ev.isAccepted()
+            assert combo.currentIndex() == before_idx
+            assert combo.currentText() == before_text
+
+    for spin in all_spins:
+        assert isinstance(spin, NoWheelSpinBox)
+        before_val = spin.value()
+        for dy in (120, -120):
+            ev = _make_wheel_event(dy)
+            spin.wheelEvent(ev)
+            assert not ev.isAccepted()
+            assert spin.value() == before_val
+
+
+def test_checkbox_checkmark_render_and_content_width(qapp, tmp_path):
+    def _color_close(c1: QColor, c2: QColor, tol: int = 8) -> bool:
+        return (
+            abs(c1.red() - c2.red()) <= tol
+            and abs(c1.green() - c2.green()) <= tol
+            and abs(c1.blue() - c2.blue()) <= tol
+        )
+
+    for theme_name, theme in THEMES.items():
+        cb = CheckBox("Ortho")
+        cb.setStyleSheet(build_qss(theme))
+        cb.sync_theme(theme_name)
+        cb.resize(cb.sizeHint())
+        cb.move(300, 300)  # jauh dari kursor (0,0) agar gaya :hover tidak ikut terbaca
+        cb.show()
+        qapp.processEvents()
+
+        opt = QStyleOptionButton()
+        cb.initStyleOption(opt)
+        ind = cb.style().subElementRect(QStyle.SE_CheckBoxIndicator, opt, cb)
+        assert not ind.isEmpty()
+
+        accent = QColor(theme["aksen"])
+        mark = QColor(theme["teks-di-aksen"])
+
+        # Tidak dicentang: indikator tidak mengandung warna aksen
+        cb.setChecked(False)
+        qapp.processEvents()
+        img_un = cb.grab().toImage()
+        dpr = img_un.devicePixelRatio()
+        un_pixels = [
+            img_un.pixelColor(int(round(x * dpr)), int(round(y * dpr)))
+            for x in range(ind.left(), ind.right() + 1)
+            for y in range(ind.top(), ind.bottom() + 1)
+            if 0 <= int(round(x * dpr)) < img_un.width()
+            and 0 <= int(round(y * dpr)) < img_un.height()
+        ]
+        assert not any(_color_close(p, accent) for p in un_pixels)
+
+        # Dicentang: indikator mengandung warna aksen DAN warna tanda centang
+        cb.setChecked(True)
+        qapp.processEvents()
+        img_ch = cb.grab().toImage()
+        ch_pixels = [
+            img_ch.pixelColor(int(round(x * dpr)), int(round(y * dpr)))
+            for x in range(ind.left(), ind.right() + 1)
+            for y in range(ind.top(), ind.bottom() + 1)
+            if 0 <= int(round(x * dpr)) < img_ch.width()
+            and 0 <= int(round(y * dpr)) < img_ch.height()
+        ]
+        assert any(_color_close(p, accent) for p in ch_pixels)
+        assert any(_color_close(p, mark) for p in ch_pixels)
+        cb.close()
+
+    # Pastikan seluruh checkbox di AnalysisPage memakai CheckBox dan lebarnya sesuai isi
+    ws = tmp_path / "ws"
+    _make_finished_project(ws, "2611-06_CB")
+    page = AnalysisPage()
+    page.set_workspace(str(ws))
+    page.resize(1000, 700)
+    page.show()
+    qapp.processEvents()
+
+    all_cbs = page.findChildren(QCheckBox)
+    assert len(all_cbs) == 11
+    for cb in all_cbs:
+        assert isinstance(cb, CheckBox)
+
+    # Checkbox di grid tidak melebar memenuhi lebar kartu
+    assert page.cb_koord_ortho.width() <= page.cb_koord_ortho.sizeHint().width() + 2
+
+    # Pergantian tema menyinkronkan warna tanda centang
+    page.sync_theme("light")
+    assert page.cb_koord_ortho._mark_color == QColor(THEMES["light"]["teks-di-aksen"])
+    page.sync_theme("dark")
+    assert page.cb_koord_ortho._mark_color == QColor(THEMES["dark"]["teks-di-aksen"])
+    page.close()

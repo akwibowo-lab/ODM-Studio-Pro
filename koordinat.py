@@ -278,3 +278,89 @@ def validasi_epsg(teks: str | int) -> int:
             f"Kode EPSG di luar rentang yang diizinkan (1024-999999): {kode}."
         )
     return kode
+
+
+def _format_zona_utm(kode: int) -> str:
+    if 32601 <= kode <= 32660:
+        return f"UTM {kode - 32600}N (EPSG:{kode})"
+    return f"UTM {kode - 32700}S (EPSG:{kode})"
+
+
+def _format_zona_tm3(kode: int) -> str:
+    idx = kode - 23830
+    zona_utm = 46 + (idx + 1) // 2
+    sub_zona = 2 if (idx % 2 == 0) else 1
+    return f"TM-3 {zona_utm}.{sub_zona} (EPSG:{kode})"
+
+
+def _jarak_bujur(lon: float, cm: float) -> float:
+    return abs(((lon - cm + 180.0) % 360.0) - 180.0)
+
+
+def periksa_zona(kode: int, lon: float, lat: float) -> str | None:
+    """
+    Memeriksa apakah kode EPSG UTM (32601-32660, 32701-32760) atau DGN95 TM-3
+    (23830-23845) cocok dengan lokasi proyek (lon, lat) dengan toleransi 0,5 derajat
+    dari tepi zona dan khatulistiwa. Mengembalikan None bila cocok, kode tidak dinilai,
+    atau masukan tidak terbatas.
+    """
+    if isinstance(kode, bool) or not isinstance(kode, int):
+        return None
+    if isinstance(lon, bool) or isinstance(lat, bool):
+        return None
+    if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+        return None
+    if not (math.isfinite(lon) and math.isfinite(lat)):
+        return None
+    if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+        return None
+
+    toleransi = 0.5
+    if 32601 <= kode <= 32660:
+        zona = kode - 32600
+        cm = (zona - 1) * 6.0 - 180.0 + 3.0
+        lon_cocok = _jarak_bujur(lon, cm) <= 3.0 + toleransi
+        lat_cocok = lat >= -toleransi
+        if lon_cocok and lat_cocok:
+            return None
+        nama_pilihan = f"Zona {zona}N"
+    elif 32701 <= kode <= 32760:
+        zona = kode - 32700
+        cm = (zona - 1) * 6.0 - 180.0 + 3.0
+        lon_cocok = _jarak_bujur(lon, cm) <= 3.0 + toleransi
+        lat_cocok = lat <= toleransi
+        if lon_cocok and lat_cocok:
+            return None
+        nama_pilihan = f"Zona {zona}S"
+    elif 23830 <= kode <= 23845:
+        idx = kode - 23830
+        cm = 94.5 + 3.0 * idx
+        lon_cocok = _jarak_bujur(lon, cm) <= 1.5 + toleransi
+        lat_cocok = True
+        if lon_cocok:
+            return None
+        zona_utm = 46 + (idx + 1) // 2
+        sub_zona = 2 if (idx % 2 == 0) else 1
+        nama_pilihan = f"Zona TM-3 {zona_utm}.{sub_zona}"
+    else:
+        return None
+
+    lon_teks = f"{lon:.2f}".replace(".", ",")
+    lat_teks = f"{lat:.2f}".replace(".", ",")
+    if not lon_cocok and not lat_cocok:
+        lokasi_teks = f"bujur {lon_teks}, lintang {lat_teks}"
+    elif not lat_cocok:
+        lokasi_teks = f"lintang {lat_teks}"
+    else:
+        lokasi_teks = f"bujur {lon_teks}"
+
+    saran_bagian = [_format_zona_utm(saran_utm(lon, lat))]
+    tm3_kode = saran_tm3(lon)
+    if tm3_kode is not None:
+        saran_bagian.append(_format_zona_tm3(tm3_kode))
+
+    saran_teks = " atau ".join(saran_bagian)
+    return (
+        f"{nama_pilihan} tidak cocok dengan lokasi proyek ({lokasi_teks}). "
+        f"Zona yang disarankan: {saran_teks}."
+    )
