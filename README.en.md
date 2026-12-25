@@ -117,7 +117,7 @@ To uninstall, simply delete `ODM_Studio.exe` and any shortcuts you created.
 
 > **Accuracy notes**
 > - WGS 84 to DGN95 conversion uses built-in parameters with roughly 1 m accuracy. For centimeter-level accuracy, use GCPs in the target coordinate system.
-> - EGM2008 geoid correction needs internet the first time it is used at a given location.
+> - EGM2008 geoid correction needs internet the first time it is used in each project.
 > - Do not enable geoid correction when the project's GCP heights are already above the geoid (orthometric).
 
 ---

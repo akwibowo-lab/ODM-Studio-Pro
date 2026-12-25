@@ -115,7 +115,7 @@ Untuk berhenti memakai aplikasi, cukup hapus `ODM_Studio.exe` beserta pintasanny
 
 > **Catatan ketelitian**
 > - Konversi WGS 84 ke DGN95 memakai parameter bawaan dengan ketelitian sekitar 1 m. Untuk ketelitian sentimeter, gunakan GCP dalam sistem koordinat tujuan.
-> - Koreksi geoid EGM2008 butuh internet saat pertama kali dipakai di suatu lokasi.
+> - Koreksi geoid EGM2008 butuh internet saat pertama kali dipakai di setiap proyek.
 > - Jangan aktifkan koreksi geoid bila tinggi GCP proyek sudah di atas geoid (ortometrik).
 
 ---
