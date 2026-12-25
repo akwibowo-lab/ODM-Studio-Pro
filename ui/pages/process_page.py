@@ -16,7 +16,6 @@ from typing import Optional, Dict, Any, List, Callable
 
 from PySide6.QtCore import Qt, QObject, Signal, QTimer
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -60,6 +59,7 @@ from ui.widgets import (
     Card,
     DangerButton,
     LogView,
+    NoWheelComboBox,
     PresetCard,
     PrimaryButton,
     SecondaryButton,
@@ -241,7 +241,7 @@ class ProcessPage(QWidget):
         lbl_proj.setStyleSheet("font-size: 13px; font-weight: 600;")
         left_layout.addWidget(lbl_proj)
 
-        self.combo_project = QComboBox(self.left_card)
+        self.combo_project = NoWheelComboBox(self.left_card)
         self.combo_project.setFixedHeight(44)
         self.combo_project.setCursor(Qt.PointingHandCursor)
         self.combo_project.setStyleSheet(

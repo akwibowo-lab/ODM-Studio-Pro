@@ -234,6 +234,72 @@ def test_validasi_epsg_invalid(masukan_buruk):
         koordinat.validasi_epsg(masukan_buruk)
 
 
+def test_periksa_zona_mismatch_and_matches():
+    """periksa_zona() memperingatkan ketidakcocokan zona UTM/TM-3 dan None bila cocok."""
+    pesan = koordinat.periksa_zona(32646, 104.23, 1.06)
+    assert pesan is not None
+    assert "46N" in pesan
+    assert "32648" in pesan
+    assert "23833" in pesan
+    assert "104,23" in pesan
+
+    # Zona yang cocok di lokasi tersebut -> None
+    assert koordinat.periksa_zona(32648, 104.23, 1.06) is None
+    assert koordinat.periksa_zona(23833, 104.23, 1.06) is None
+
+    # TM-3 yang salah zona -> memperingatkan
+    pesan_tm3 = koordinat.periksa_zona(23830, 104.23, 1.06)
+    assert pesan_tm3 is not None
+    assert "46.2" in pesan_tm3
+    assert "32648" in pesan_tm3
+    assert "23833" in pesan_tm3
+
+    # Di luar jangkauan TM-3 Indonesia -> saran TM-3 tidak dicantumkan
+    pesan_luar = koordinat.periksa_zona(32631, 10.0, 50.0)
+    assert pesan_luar is not None
+    assert "31N" in pesan_luar
+    assert "32632" in pesan_luar
+    assert "TM-3" not in pesan_luar
+
+
+def test_periksa_zona_tolerance_and_hemisphere():
+    """Toleransi 0,5 derajat pada tepi zona tetangga dan khatulistiwa."""
+    # Zona tetangga UTM 48N (tepi barat 102.0): 101.6 masih dalam toleransi 0.5, 101.4 di luar
+    assert koordinat.periksa_zona(32648, 101.6, 1.06) is None
+    assert koordinat.periksa_zona(32648, 101.4, 1.06) is not None
+
+    # Zona tetangga TM-3 48.1 (CM 103.5, tepi timur 105.0): 105.4 masih dalam toleransi, 105.6 di luar
+    assert koordinat.periksa_zona(23833, 105.4, 1.06) is None
+    assert koordinat.periksa_zona(23833, 105.6, 1.06) is not None
+
+    # Salah belahan bumi pada UTM
+    pesan_s = koordinat.periksa_zona(32748, 104.23, 1.06)
+    assert pesan_s is not None
+    assert "48S" in pesan_s
+    assert "32648" in pesan_s
+
+    pesan_n = koordinat.periksa_zona(32648, 104.23, -1.06)
+    assert pesan_n is not None
+    assert "48N" in pesan_n
+    assert "32748" in pesan_n
+
+    # Toleransi khatulistiwa 0,5 derajat untuk kedua belahan
+    assert koordinat.periksa_zona(32748, 104.23, 0.4) is None
+    assert koordinat.periksa_zona(32648, 104.23, -0.4) is None
+    assert koordinat.periksa_zona(32748, 104.23, 0.6) is not None
+    assert koordinat.periksa_zona(32648, 104.23, -0.6) is not None
+
+
+def test_periksa_zona_unjudged_and_non_finite():
+    """Kode di luar UTM/TM-3 atau koordinat non-finite mengembalikan None."""
+    assert koordinat.periksa_zona(4326, 104.23, 1.06) is None
+    assert koordinat.periksa_zona(3857, 104.23, 1.06) is None
+    assert koordinat.periksa_zona(32646, float("nan"), 1.06) is None
+    assert koordinat.periksa_zona(32646, 104.23, float("nan")) is None
+    assert koordinat.periksa_zona(32646, float("inf"), 1.06) is None
+    assert koordinat.periksa_zona(32646, 104.23, float("-inf")) is None
+
+
 def test_script_imports_without_gdal_pyproj_numpy(monkeypatch):
     """postproc_scripts/koordinat.py harus dapat diimpor tanpa osgeo, pyproj, dan numpy."""
     for mod_name in ("osgeo", "osgeo.gdal", "pyproj", "numpy"):

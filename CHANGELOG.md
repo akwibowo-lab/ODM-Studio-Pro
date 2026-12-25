@@ -4,6 +4,17 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/). Ve
 
 ## [Belum dirilis]
 
+## [2.4.1] - 2026-12-25
+
+### Ditambahkan
+- **Peringatan ketidakcocokan zona koordinat**: fungsi `periksa_zona()` di `koordinat.py` serta peringatan inline di bawah pemilih CRS halaman Analisis Hasil saat zona UTM atau TM-3 yang dipilih tidak sesuai dengan lokasi proyek (dengan toleransi 0,5 derajat di tepi zona dan khatulistiwa), lengkap dengan konfirmasi sebelum menjalankan proses.
+
+### Diperbaiki
+- **Guliran roda mouse pada dropdown dan kotak angka**: `NoWheelComboBox` dan `NoWheelSpinBox` mencegah roda mouse mengubah pilihan proyek, CRS, interval, atau nilai angka secara diam-diam saat menggulir halaman Analisis Hasil dan Proses ODM, sementara daftar dropdown terbuka dan navigasi keyboard tetap berfungsi normal.
+
+### Diubah
+- **Tanda centang kotak pilihan**: `CheckBox` di halaman Analisis Hasil kini menampilkan indikator aksen solid dengan tanda centang vektor antialias yang mengikuti tema gelap/terang, serta lebar fokus mengikuti isi label tanpa melebar selebar kolom grid.
+
 ## [2.4.0] - 2026-12-24
 
 ### Ditambahkan

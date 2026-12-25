@@ -18,13 +18,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QRadioButton,
     QScrollArea,
     QSizePolicy,
@@ -44,8 +44,11 @@ import projects
 from ui.theme import THEMES
 from ui.widgets import (
     Card,
+    CheckBox,
     DangerButton,
     LogView,
+    NoWheelComboBox,
+    NoWheelSpinBox,
     PrimaryButton,
     SecondaryButton,
     SectionLabel,
@@ -160,6 +163,8 @@ class CRSSelectorWidget(QWidget):
         super().__init__(parent)
         self.allow_same_as_project = allow_same_as_project
         self.suggested_codes: List[int] = []
+        self._location: Optional[Tuple[float, float]] = None
+        self._zone_warning: Optional[str] = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -169,7 +174,7 @@ class CRSSelectorWidget(QWidget):
         self.lbl_title.setStyleSheet("font-size: 13px; font-weight: 600;")
         layout.addWidget(self.lbl_title)
 
-        self.combo = QComboBox(self)
+        self.combo = NoWheelComboBox(self)
         self.combo.setFixedHeight(40)
         self.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.combo.setMinimumContentsLength(16)
@@ -182,7 +187,16 @@ class CRSSelectorWidget(QWidget):
         self.entry_epsg.setFixedHeight(40)
         self.entry_epsg.setPlaceholderText("Contoh: 32749 atau EPSG:23836")
         self.entry_epsg.setVisible(False)
+        self.entry_epsg.textChanged.connect(self._on_epsg_text_changed)
         layout.addWidget(self.entry_epsg)
+
+        self.lbl_zone_warning = QLabel("", self)
+        self.lbl_zone_warning.setWordWrap(True)
+        self.lbl_zone_warning.setStyleSheet(
+            "font-size: 12px; font-weight: 600; color: #F5B94A;"
+        )
+        self.lbl_zone_warning.setVisible(False)
+        layout.addWidget(self.lbl_zone_warning)
 
         self.lbl_note = QLabel(DGN95_NOTE, self)
         self.lbl_note.setWordWrap(True)
@@ -194,6 +208,46 @@ class CRSSelectorWidget(QWidget):
     def _on_combo_changed(self, _index: int):
         is_custom = self.combo.currentData() == self.CUSTOM_EPSG
         self.entry_epsg.setVisible(is_custom)
+        self._update_zone_warning()
+
+    def _on_epsg_text_changed(self, _text: str) -> None:
+        self._update_zone_warning()
+
+    def set_location(self, loc: Optional[Tuple[float, float]]) -> None:
+        """Menetapkan lokasi proyek (lon, lat) untuk pemeriksaan kecocokan zona CRS."""
+        self._location = loc
+        self._update_zone_warning()
+
+    def _update_zone_warning(self) -> None:
+        warning: Optional[str] = None
+        if self._location is not None:
+            data = self.combo.currentData()
+            code: Optional[int] = None
+            if data in (self.SAME_AS_PROJECT, self.GROUP_HEADER):
+                code = None
+            elif data == self.CUSTOM_EPSG:
+                try:
+                    code = koordinat.validasi_epsg(self.entry_epsg.text())
+                except postproc.PostprocError:
+                    code = None
+            elif isinstance(data, int):
+                code = data
+            if code is not None:
+                lon, lat = self._location
+                warning = koordinat.periksa_zona(code, lon, lat)
+
+        self._zone_warning = warning
+        if warning:
+            self.lbl_zone_warning.setText(warning)
+            self.lbl_zone_warning.setVisible(True)
+        else:
+            self.lbl_zone_warning.clear()
+            self.lbl_zone_warning.setVisible(False)
+
+    def get_zone_warning(self) -> Optional[str]:
+        """Mengembalikan teks peringatan ketidakcocokan zona aktif, atau None."""
+        self._update_zone_warning()
+        return self._zone_warning
 
     def _format_suggested_label(
         self, code: int, by_code: Dict[int, Dict[str, Any]]
@@ -298,6 +352,7 @@ class CRSSelectorWidget(QWidget):
             self.entry_epsg.setText(prev_custom)
         elif project_changed and not is_custom:
             self.entry_epsg.clear()
+        self._update_zone_warning()
 
     def select_epsg(self, code: Optional[int]) -> bool:
         """Memilih kode EPSG tertentu (atau None untuk 'Sama dengan proyek')."""
@@ -334,6 +389,9 @@ class CRSSelectorWidget(QWidget):
     def sync_theme(self, theme: Dict[str, str], combo_qss: str, line_qss: str) -> None:
         self.combo.setStyleSheet(combo_qss)
         self.entry_epsg.setStyleSheet(line_qss)
+        self.lbl_zone_warning.setStyleSheet(
+            f"font-size: 12px; font-weight: 600; color: {theme['warn']};"
+        )
         self.lbl_note.setStyleSheet(f"font-size: 12px; color: {theme['muted']};")
 
 
@@ -531,6 +589,7 @@ class AnalysisPage(QWidget):
         self._running_tool_key: Optional[str] = None
         self._active_project_name: Optional[str] = None
         self._loaded_project_name: Optional[str] = None
+        self._project_location: Optional[Tuple[float, float]] = None
         self._result_files: Dict[str, Optional[str]] = {}
         self._quality_summary: Dict[str, Any] = {}
         self._report_pdf_path: Optional[str] = None
@@ -709,6 +768,8 @@ class AnalysisPage(QWidget):
             geo_w.sync_theme(theme)
         for dem_w in (self.source_kontur, self.source_titik):
             dem_w.sync_theme(theme)
+        for cb in self._all_checkboxes():
+            cb.sync_theme(theme)
 
         self.error_box.setStyleSheet(
             "QFrame#analysis_error_box {"
@@ -788,7 +849,7 @@ class AnalysisPage(QWidget):
         project_row = QHBoxLayout()
         project_row.setSpacing(12)
 
-        self.combo_project = QComboBox(self)
+        self.combo_project = NoWheelComboBox(self)
         self.combo_project.setFixedHeight(42)
         self.combo_project.setMinimumWidth(160)
         self.combo_project.setSizeAdjustPolicy(
@@ -971,12 +1032,12 @@ class AnalysisPage(QWidget):
         files_grid.setHorizontalSpacing(16)
         files_grid.setVerticalSpacing(8)
 
-        self.cb_koord_ortho = QCheckBox("Ortho", page)
-        self.cb_koord_dsm = QCheckBox("DSM", page)
-        self.cb_koord_dtm = QCheckBox("DTM", page)
-        self.cb_koord_pointcloud = QCheckBox("Point cloud", page)
+        self.cb_koord_ortho = CheckBox("Ortho", page)
+        self.cb_koord_dsm = CheckBox("DSM", page)
+        self.cb_koord_dtm = CheckBox("DTM", page)
+        self.cb_koord_pointcloud = CheckBox("Point cloud", page)
 
-        self.koord_file_checkboxes: Dict[str, QCheckBox] = {
+        self.koord_file_checkboxes: Dict[str, CheckBox] = {
             "ortho": self.cb_koord_ortho,
             "dsm": self.cb_koord_dsm,
             "dtm": self.cb_koord_dtm,
@@ -985,10 +1046,10 @@ class AnalysisPage(QWidget):
         for cb in self.koord_file_checkboxes.values():
             cb.setCursor(Qt.PointingHandCursor)
 
-        files_grid.addWidget(self.cb_koord_ortho, 0, 0)
-        files_grid.addWidget(self.cb_koord_dsm, 0, 1)
-        files_grid.addWidget(self.cb_koord_dtm, 1, 0)
-        files_grid.addWidget(self.cb_koord_pointcloud, 1, 1)
+        files_grid.addWidget(self.cb_koord_ortho, 0, 0, Qt.AlignLeft)
+        files_grid.addWidget(self.cb_koord_dsm, 0, 1, Qt.AlignLeft)
+        files_grid.addWidget(self.cb_koord_dtm, 1, 0, Qt.AlignLeft)
+        files_grid.addWidget(self.cb_koord_pointcloud, 1, 1, Qt.AlignLeft)
         layout.addLayout(files_grid)
 
         self.crs_koordinat = CRSSelectorWidget(allow_same_as_project=False, parent=page)
@@ -1019,7 +1080,7 @@ class AnalysisPage(QWidget):
         lbl_int.setStyleSheet("font-size: 13px; font-weight: 600;")
         interval_col.addWidget(lbl_int)
 
-        self.combo_interval = QComboBox(page)
+        self.combo_interval = NoWheelComboBox(page)
         self.combo_interval.setEditable(True)
         self.combo_interval.setFixedHeight(40)
         self.combo_interval.setSizeAdjustPolicy(
@@ -1037,7 +1098,7 @@ class AnalysisPage(QWidget):
         lbl_idx.setStyleSheet("font-size: 13px; font-weight: 600;")
         idx_col.addWidget(lbl_idx)
 
-        self.spin_index_every = QSpinBox(page)
+        self.spin_index_every = NoWheelSpinBox(page)
         self.spin_index_every.setButtonSymbols(QSpinBox.NoButtons)
         self.spin_index_every.setFixedHeight(40)
         self.spin_index_every.setRange(0, 20)
@@ -1067,16 +1128,16 @@ class AnalysisPage(QWidget):
         fmt_grid.setHorizontalSpacing(14)
         fmt_grid.setVerticalSpacing(6)
 
-        self.cb_kontur_dxf = QCheckBox("DXF", page)
-        self.cb_kontur_shp = QCheckBox("SHP", page)
-        self.cb_kontur_geojson = QCheckBox("GeoJSON", page)
-        self.cb_kontur_kml = QCheckBox("KML", page)
-        self.cb_kontur_gpkg = QCheckBox("GPKG", page)
+        self.cb_kontur_dxf = CheckBox("DXF", page)
+        self.cb_kontur_shp = CheckBox("SHP", page)
+        self.cb_kontur_geojson = CheckBox("GeoJSON", page)
+        self.cb_kontur_kml = CheckBox("KML", page)
+        self.cb_kontur_gpkg = CheckBox("GPKG", page)
 
         self.cb_kontur_dxf.setChecked(True)
         self.cb_kontur_shp.setChecked(True)
 
-        self.kontur_format_checkboxes: Dict[str, QCheckBox] = {
+        self.kontur_format_checkboxes: Dict[str, CheckBox] = {
             "dxf": self.cb_kontur_dxf,
             "shp": self.cb_kontur_shp,
             "geojson": self.cb_kontur_geojson,
@@ -1086,11 +1147,11 @@ class AnalysisPage(QWidget):
         for cb in self.kontur_format_checkboxes.values():
             cb.setCursor(Qt.PointingHandCursor)
 
-        fmt_grid.addWidget(self.cb_kontur_dxf, 0, 0)
-        fmt_grid.addWidget(self.cb_kontur_shp, 0, 1)
-        fmt_grid.addWidget(self.cb_kontur_geojson, 0, 2)
-        fmt_grid.addWidget(self.cb_kontur_kml, 1, 0)
-        fmt_grid.addWidget(self.cb_kontur_gpkg, 1, 1)
+        fmt_grid.addWidget(self.cb_kontur_dxf, 0, 0, Qt.AlignLeft)
+        fmt_grid.addWidget(self.cb_kontur_shp, 0, 1, Qt.AlignLeft)
+        fmt_grid.addWidget(self.cb_kontur_geojson, 0, 2, Qt.AlignLeft)
+        fmt_grid.addWidget(self.cb_kontur_kml, 1, 0, Qt.AlignLeft)
+        fmt_grid.addWidget(self.cb_kontur_gpkg, 1, 1, Qt.AlignLeft)
         layout.addLayout(fmt_grid)
 
         self.crs_kontur = CRSSelectorWidget(allow_same_as_project=True, parent=page)
@@ -1133,7 +1194,7 @@ class AnalysisPage(QWidget):
         lbl_dec.setStyleSheet("font-size: 13px; font-weight: 600;")
         dec_col.addWidget(lbl_dec)
 
-        self.spin_decimals = QSpinBox(page)
+        self.spin_decimals = NoWheelSpinBox(page)
         self.spin_decimals.setButtonSymbols(QSpinBox.NoButtons)
         self.spin_decimals.setFixedHeight(40)
         self.spin_decimals.setRange(0, 3)
@@ -1152,14 +1213,14 @@ class AnalysisPage(QWidget):
         fmt_row.setContentsMargins(0, 0, 0, 0)
         fmt_row.setSpacing(18)
 
-        self.cb_titik_dxf = QCheckBox("DXF", page)
-        self.cb_titik_csv = QCheckBox("CSV", page)
+        self.cb_titik_dxf = CheckBox("DXF", page)
+        self.cb_titik_csv = CheckBox("CSV", page)
         self.cb_titik_dxf.setChecked(True)
         self.cb_titik_csv.setChecked(True)
         self.cb_titik_dxf.setCursor(Qt.PointingHandCursor)
         self.cb_titik_csv.setCursor(Qt.PointingHandCursor)
 
-        self.titik_format_checkboxes: Dict[str, QCheckBox] = {
+        self.titik_format_checkboxes: Dict[str, CheckBox] = {
             "dxf": self.cb_titik_dxf,
             "csv": self.cb_titik_csv,
         }
@@ -1177,6 +1238,22 @@ class AnalysisPage(QWidget):
 
         layout.addStretch()
         return page
+
+    def _all_checkboxes(self) -> List[CheckBox]:
+        return [
+            *self.koord_file_checkboxes.values(),
+            *self.kontur_format_checkboxes.values(),
+            *self.titik_format_checkboxes.values(),
+        ]
+
+    def _crs_widget_for_tool(self, tool_key: str) -> Optional[CRSSelectorWidget]:
+        if tool_key == "koordinat":
+            return self.crs_koordinat
+        if tool_key == "kontur":
+            return self.crs_kontur
+        if tool_key == "titik_tinggi":
+            return self.crs_titik
+        return None
 
     # =========================================================================
     # PEMUATAN KONTEKS PROYEK, KUALITAS, & BERKAS KELUARAN
@@ -1197,6 +1274,7 @@ class AnalysisPage(QWidget):
         project_changed = proj_name != self._loaded_project_name
         self._loaded_project_name = proj_name
 
+        loc: Optional[Tuple[float, float]] = None
         if not proj_name:
             self._result_files = {k: None for k in self.result_pills}
             self._quality_summary = {}
@@ -1213,7 +1291,8 @@ class AnalysisPage(QWidget):
             }
             self._quality_summary = dict(DEMO_SUMMARY)
             self._report_pdf_path = self._result_files["laporan"]
-            suggested = self._compute_suggested_codes(DEMO_LOCATION)
+            loc = DEMO_LOCATION
+            suggested = self._compute_suggested_codes(loc)
         else:
             try:
                 self._result_files = postproc.list_result_files(self.workspace_dir, proj_name)
@@ -1227,6 +1306,8 @@ class AnalysisPage(QWidget):
             )
             loc = koordinat.lokasi_proyek(self.workspace_dir, proj_name)
             suggested = self._compute_suggested_codes(loc)
+
+        self._project_location = loc
 
         # Update result pills
         for key, pill in self.result_pills.items():
@@ -1251,9 +1332,10 @@ class AnalysisPage(QWidget):
             has_dtm, has_dsm, project_changed=project_changed, inputs_enabled=not self._busy
         )
 
-        # Update CRS suggestions
+        # Update CRS suggestions & lokasi proyek
         for crs_w in (self.crs_koordinat, self.crs_kontur, self.crs_titik):
             crs_w.update_suggestions(suggested, project_changed=project_changed)
+            crs_w.set_location(loc)
 
         # Update GCP warnings
         ada_gcp = self._quality_summary.get("ada_gcp") is True
@@ -1639,6 +1721,19 @@ class AnalysisPage(QWidget):
         except postproc.PostprocError as exc:
             self._show_inline_error(str(exc))
             return
+
+        crs_widget = self._crs_widget_for_tool(tool_key)
+        zone_warning = crs_widget.get_zone_warning() if crs_widget is not None else None
+        if zone_warning:
+            reply = QMessageBox.question(
+                self,
+                "Periksa Zona Koordinat",
+                f"{zone_warning}\n\nTetap lanjutkan?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
 
         self._clear_inline_error()
         self.log_view.clear()
