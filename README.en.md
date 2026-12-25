@@ -15,6 +15,10 @@
 
 ODM Studio Pro is a PySide6 desktop application built for drone surveyors, UAV pilots, and GIS practitioners. It streamlines aerial photogrammetry workflows powered by **OpenDroneMap (ODM)** without terminal boilerplate or the memory overhead of running a full WebODM web server stack.
 
+From aerial photos, the app produces orthophotos, DSM, DTM, point clouds, 3D models, and KMZ files. The **Analisis Hasil** (Results Analysis) page then converts those outputs to Indonesian coordinate systems, turns them into contours and spot heights for CAD/GIS, and summarizes their quality, with no extra software.
+
+> The app interface is currently in Indonesian. This README gives the original button labels where they matter.
+
 ---
 
 ## Screenshots
@@ -28,6 +32,8 @@ ODM Studio Pro is a PySide6 desktop application built for drone surveyors, UAV p
 | WebODM Integration | Settings & Diagnostics |
 | --- | --- |
 | ![WebODM — Dark Mode](docs/screenshots/webodm-gelap.png) | ![Settings — Dark Mode](docs/screenshots/pengaturan-gelap.png) |
+
+**Results Analysis: coordinates, contours, spot heights, and quality summary**
 
 ![Results Analysis — Dark Mode](docs/screenshots/analisis-gelap.png)
 
@@ -65,9 +71,12 @@ ODM Studio Pro is a PySide6 desktop application built for drone surveyors, UAV p
   - Windows taskbar flash and toast notification when processing finishes or fails in the background.
 
 - **Results Analysis (Post-Processing)**
-  - Reprojects `ortho`, `dsm`, `dtm`, and `pointcloud` to Indonesian CRS presets (DGN95 TM-3, WGS 84 UTM) or custom EPSG codes with optional EGM2008 geoid correction; generates contour lines (DXF, SHP, GeoJSON, KML, GPKG); extracts spot heights (DXF, CSV); and shows a quality report summary (`stats.json` & `report.pdf`).
-  - Runs inside the existing ODM Docker image (supports ODM 3.5.x and 3.6.x) with no extra Windows dependencies. All outputs are saved under `<proyek>/odm_studio/`.
-  - *Accuracy note*: WGS 84 to DGN95 conversion uses built-in parameters with roughly 1 m accuracy (use GCPs in the target CRS for centimeter-level accuracy). EGM2008 geoid correction needs internet the first time to fetch the geoid grid. Do not apply geoid correction when GCP heights are already orthometric.
+  - **Coordinates** (*Koordinat*): converts the orthophoto, DSM, DTM, and point cloud to DGN95 / TM-3, WGS 84 / UTM, or any other EPSG code. The zone matching the project location is suggested automatically, and the app warns and asks for confirmation when the selected zone does not match.
+  - **Contours** (*Kontur*): contour lines from the DTM or DSM with adjustable interval, index lines, and smoothing; exports to DXF, SHP, GeoJSON, KML, and GPKG.
+  - **Spot heights** (*Titik Tinggi*): regularly spaced elevation points from the DTM or DSM; exports to DXF and CSV.
+  - **EGM2008 geoid**: optional conversion of ellipsoidal heights to heights above the geoid for the DSM, DTM, point cloud, contours, and spot heights.
+  - **Quality summary** (*Ringkasan Kualitas*): photos used, GSD, covered area, and reprojection, GPS, and GCP errors, with a button that opens the ODM PDF report.
+  - Runs inside the ODM image you already have (ODM 3.5.x and 3.6.x). Original ODM files are left unchanged; outputs are saved under `<project>/odm_studio/`.
 
 - **System Diagnostics & First-Run Wizard**
   - Automatic first-run setup wizard when no workspace folder is configured.
@@ -98,6 +107,18 @@ ODM Studio Pro is distributed as a **single portable `ODM_Studio.exe`** (no inst
 4. *(Optional)* Create Desktop or Start Menu shortcuts from **Settings → Windows Shortcuts**.
 
 To uninstall, simply delete `ODM_Studio.exe` and any shortcuts you created.
+
+### Using Results Analysis
+
+1. Finish an ODM run. For bare-earth contours, enable the **DTM** output.
+2. Click **Analisis Hasil** on the completion screen or in the sidebar, then select the project.
+3. Pick a tool, **Koordinat** (Coordinates), **Kontur** (Contours), or **Titik Tinggi** (Spot Heights), set the coordinate system and output formats, then click **Jalankan** (Run).
+4. Click **Buka Folder Hasil** (Open Results Folder) to see the files.
+
+> **Accuracy notes**
+> - WGS 84 to DGN95 conversion uses built-in parameters with roughly 1 m accuracy. For centimeter-level accuracy, use GCPs in the target coordinate system.
+> - EGM2008 geoid correction needs internet the first time it is used at a given location.
+> - Do not enable geoid correction when the project's GCP heights are already above the geoid (orthometric).
 
 ---
 
@@ -200,6 +221,7 @@ or directly via `pyinstaller ODM_Studio.spec --noconfirm`. Output is written to 
 - [x] Stage-calibrated ETA Estimator.
 - [x] Anonymous in-app bug and benchmark reporting.
 - [x] Results Analysis post-processing (CRS reprojection + EGM2008, contours, spot heights, and quality summary).
+- [x] Warning when the selected coordinate zone does not match the project location.
 
 ---
 
