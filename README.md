@@ -15,6 +15,8 @@
 
 ODM Studio Pro adalah aplikasi desktop berbasis PySide6 yang dirancang khusus untuk surveyor, pilot drone, dan praktisi GIS. Aplikasi ini menyederhanakan alur kerja pemrosesan fotogrametri udara menggunakan **OpenDroneMap (ODM)** tanpa memerlukan konfigurasi terminal yang rumit atau beban komputasi server WebODM yang berat.
 
+Dari foto udara, aplikasi menghasilkan ortofoto, DSM, DTM, point cloud, model 3D, dan KMZ. Lewat menu **Analisis Hasil**, keluaran itu bisa langsung diubah ke sistem koordinat Indonesia, dijadikan garis kontur dan titik tinggi untuk CAD/GIS, serta diperiksa kualitasnya tanpa perangkat lunak tambahan.
+
 ---
 
 ## Tampilan Aplikasi
@@ -28,6 +30,8 @@ ODM Studio Pro adalah aplikasi desktop berbasis PySide6 yang dirancang khusus un
 | Integrasi WebODM | Pengaturan & Diagnostik |
 | --- | --- |
 | ![WebODM — Mode Gelap](docs/screenshots/webodm-gelap.png) | ![Pengaturan — Mode Gelap](docs/screenshots/pengaturan-gelap.png) |
+
+**Analisis Hasil: koordinat, kontur, titik tinggi, dan ringkasan kualitas**
 
 ![Analisis Hasil — Mode Gelap](docs/screenshots/analisis-gelap.png)
 
@@ -65,9 +69,12 @@ ODM Studio Pro adalah aplikasi desktop berbasis PySide6 yang dirancang khusus un
   - Notifikasi Windows dan kedip taskbar saat proses selesai atau gagal ketika jendela aplikasi sedang tidak aktif.
 
 - **Analisis Hasil (Pascapemrosesan)**
-  - Konversi sistem koordinat (`ortho`, `dsm`, `dtm`, `pointcloud`) ke DGN95 TM-3, WGS 84 UTM, atau EPSG kustom beserta opsi geoid EGM2008; pembuatan garis kontur (DXF, SHP, GeoJSON, KML, GPKG); ekstraksi titik tinggi (DXF, CSV); dan ringkasan laporan kualitas (`stats.json` & `report.pdf`).
-  - Berjalan di dalam container image ODM yang sudah terpasang (mendukung ODM 3.5.x dan 3.6.x) tanpa dependensi Windows tambahan. Seluruh berkas keluaran disimpan di `<proyek>/odm_studio/`.
-  - *Catatan ketelitian*: konversi WGS 84 ke DGN95 memakai parameter bawaan dengan ketelitian sekitar 1 m (untuk ketelitian sentimeter, gunakan GCP dalam sistem tujuan). Koreksi geoid EGM2008 membutuhkan internet saat pertama kali dipakai di lokasi tersebut. Jangan aktifkan geoid bila tinggi GCP proyek sudah ortometrik (di atas geoid).
+  - **Koordinat**: konversi ortofoto, DSM, DTM, dan point cloud ke DGN95 / TM-3, WGS 84 / UTM, atau kode EPSG lain. Zona yang sesuai lokasi proyek disarankan otomatis, dan aplikasi memperingatkan serta meminta konfirmasi bila zona yang dipilih tidak cocok.
+  - **Kontur**: garis kontur dari DTM atau DSM dengan interval, garis indeks, dan penghalusan yang bisa diatur; ekspor ke DXF, SHP, GeoJSON, KML, dan GPKG.
+  - **Titik Tinggi**: titik elevasi berjarak teratur dari DTM atau DSM; ekspor ke DXF dan CSV.
+  - **Geoid EGM2008**: opsi mengubah tinggi elipsoid menjadi tinggi di atas geoid pada DSM, DTM, point cloud, kontur, dan titik tinggi.
+  - **Ringkasan Kualitas**: jumlah foto terpakai, GSD, luas area, serta galat reproyeksi, GPS, dan GCP, dengan tombol pembuka laporan PDF dari ODM.
+  - Berjalan di dalam image ODM yang sudah terpasang (ODM 3.5.x dan 3.6.x). Berkas asli ODM tidak diubah; hasilnya disimpan di `<proyek>/odm_studio/`.
 
 - **Pemeriksaan Diagnostik Sistem & Wizard First-Run**
   - Wizard setup awal otomatis saat aplikasi pertama kali dijalankan bila folder workspace belum diatur.
@@ -98,6 +105,18 @@ ODM Studio Pro dirilis sebagai **satu berkas portable `ODM_Studio.exe`** (tanpa 
 4. *(Opsional)* Buat pintasan Desktop atau Start Menu lewat **Pengaturan → Pintasan Windows**.
 
 Untuk berhenti memakai aplikasi, cukup hapus `ODM_Studio.exe` beserta pintasannya.
+
+### Memakai Analisis Hasil
+
+1. Selesaikan pemrosesan ODM. Untuk kontur permukaan tanah, aktifkan keluaran **DTM**.
+2. Klik **Analisis Hasil** di layar selesai atau di sidebar, lalu pilih proyeknya.
+3. Pilih alat **Koordinat**, **Kontur**, atau **Titik Tinggi**, atur sistem koordinat dan format keluaran, lalu klik **Jalankan**.
+4. Klik **Buka Folder Hasil** untuk melihat berkasnya.
+
+> **Catatan ketelitian**
+> - Konversi WGS 84 ke DGN95 memakai parameter bawaan dengan ketelitian sekitar 1 m. Untuk ketelitian sentimeter, gunakan GCP dalam sistem koordinat tujuan.
+> - Koreksi geoid EGM2008 butuh internet saat pertama kali dipakai di suatu lokasi.
+> - Jangan aktifkan koreksi geoid bila tinggi GCP proyek sudah di atas geoid (ortometrik).
 
 ---
 
@@ -202,6 +221,7 @@ Pakai berkas ini dengan cara menaruhnya di folder sendiri (mis. `D:\Aplikasi\ODM
 - [x] Estimasi sisa waktu pemrosesan (*ETA Estimator*).
 - [x] Kirim laporan bug dan benchmark anonim dari dalam aplikasi.
 - [x] Analisis Hasil pascapemrosesan (transformasi koordinat + EGM2008, garis kontur, titik tinggi, dan ringkasan kualitas).
+- [x] Peringatan zona koordinat yang tidak cocok dengan lokasi proyek.
 
 ---
 
