@@ -37,6 +37,7 @@ from ui.widgets import CheckBox, NoWheelComboBox, NoWheelSpinBox
 from ui.main_window import (
     MainWindow,
     PAGE_ANALYSIS,
+    PAGE_COLAB,
     PAGE_CREDITS,
     PAGE_PROCESS,
     PAGE_PROJECTS,
@@ -859,6 +860,7 @@ def test_navigation_bring_to_front_success_button_and_layout(qapp, tmp_path, mon
         "Analisis Hasil",
         "WebODM",
         "Pengaturan",
+        "ODM Colab Studio",
         "Kredit && ODM",
     ]
     assert not get_svg_pixmap("analysis", "#5B9DFF", 20).isNull()
@@ -868,8 +870,9 @@ def test_navigation_bring_to_front_success_button_and_layout(qapp, tmp_path, mon
         PAGE_ANALYSIS,
         PAGE_WEBODM,
         PAGE_SETTINGS,
+        PAGE_COLAB,
         PAGE_CREDITS,
-    ) == (0, 1, 2, 3, 4, 5)
+    ) == (0, 1, 2, 3, 4, 5, 6)
 
     # _bring_to_front membuka halaman terakhir yang mengirim notifikasi
     window.page_analysis.run_finished.emit("success", "Selesai", "Kontur selesai")

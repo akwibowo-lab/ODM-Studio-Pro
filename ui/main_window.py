@@ -26,6 +26,7 @@ from ui.first_run_wizard import FirstRunWizardDialog, should_show_first_run_wiza
 from ui.icons import get_app_logo_pixmap, get_svg_icon, get_svg_pixmap, load_app_icon
 from ui.pages import (
     AnalysisPage,
+    ColabPage,
     CreditsPage,
     ProcessPage,
     ProjectsPage,
@@ -42,7 +43,8 @@ PAGE_PROCESS = 1
 PAGE_ANALYSIS = 2
 PAGE_WEBODM = 3
 PAGE_SETTINGS = 4
-PAGE_CREDITS = 5
+PAGE_COLAB = 5
+PAGE_CREDITS = 6
 
 
 class DockerStatusSignals(QObject):
@@ -134,6 +136,7 @@ class MainWindow(QMainWindow):
             ("Analisis Hasil", "analysis"),
             ("WebODM", "webodm"),
             ("Pengaturan", "settings"),
+            ("ODM Colab Studio", "cloud"),
             ("Kredit && ODM", "credits"),
         ]
 
@@ -241,6 +244,7 @@ class MainWindow(QMainWindow):
         self.page_analysis = AnalysisPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_webodm = WebODMPage(self.stack, is_demo_mode=self.is_demo_mode)
         self.page_settings = SettingsPage(self.stack, is_demo_mode=self.is_demo_mode)
+        self.page_colab = ColabPage(self.stack)
         self.page_credits = CreditsPage(self.stack)
 
         # Mutual exclusion via callable tanpa impor antar halaman
@@ -272,7 +276,8 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.page_analysis)  # PAGE_ANALYSIS (2)
         self.stack.addWidget(self.page_webodm)    # PAGE_WEBODM   (3)
         self.stack.addWidget(self.page_settings)  # PAGE_SETTINGS (4)
-        self.stack.addWidget(self.page_credits)   # PAGE_CREDITS  (5)
+        self.stack.addWidget(self.page_colab)     # PAGE_COLAB    (5)
+        self.stack.addWidget(self.page_credits)   # PAGE_CREDITS  (6)
 
         root_layout.addWidget(self.stack, stretch=1)
 
@@ -651,6 +656,7 @@ class MainWindow(QMainWindow):
             self.page_analysis,
             self.page_webodm,
             self.page_settings,
+            self.page_colab,
             self.page_credits,
         ]:
             for child in page.findChildren(QFrame, "card"):

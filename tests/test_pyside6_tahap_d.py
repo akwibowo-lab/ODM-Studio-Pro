@@ -18,6 +18,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 import config
 from ui.first_run_wizard import FirstRunWizardDialog, should_show_first_run_wizard
 from ui.main_window import MainWindow
+from ui.pages.colab_page import ColabPage
 from ui.pages.credits_page import CreditsPage, ODM_DOCS_URL
 from ui.pages.settings_page import SettingsPage
 from ui.pages.webodm_page import WebODMPage
@@ -207,6 +208,19 @@ def test_credits_page_attribution_and_links(qapp):
     with patch("webbrowser.open") as mock_browser_docs:
         page.btn_open_docs.click()
         mock_browser_docs.assert_called_once_with(ODM_DOCS_URL)
+
+
+def test_colab_page_info_and_link(qapp):
+    """Memastikan halaman ODM Colab Studio menampilkan info dan membuka halaman proyeknya."""
+    page = ColabPage()
+
+    assert page.lbl_title.text() == "ODM Colab Studio"
+    assert "Google Colab" in page.lbl_features.text()
+    assert config.ODM_COLAB_STUDIO_URL == "https://akutwibowo.com/project/odm-colab-studio"
+
+    with patch("webbrowser.open") as mock_browser:
+        page.btn_open_colab.click()
+        mock_browser.assert_called_once_with(config.ODM_COLAB_STUDIO_URL)
 
 
 def test_first_run_wizard_trigger_and_save(qapp, tmp_path, monkeypatch):
