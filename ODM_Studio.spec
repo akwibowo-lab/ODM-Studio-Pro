@@ -33,6 +33,7 @@ hiddenimports = [
     'ui.pages.analysis_page',
     'ui.pages.webodm_page',
     'ui.pages.settings_page',
+    'ui.pages.colab_page',
     'ui.pages.credits_page',
     'PySide6.QtSvg',
 ]

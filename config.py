@@ -14,6 +14,7 @@ import tempfile
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 DOCKER_DOWNLOAD_URL = "https://www.docker.com/products/docker-desktop/"
 ODM_WEBSITE_URL = "https://www.opendronemap.org"
+ODM_COLAB_STUDIO_URL = "https://akutwibowo.com/project/odm-colab-studio"
 DOCKER_EXE = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
 REPORT_RELAY_URL = "https://formspree.io/f/xrpkbala"
 

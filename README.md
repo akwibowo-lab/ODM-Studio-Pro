@@ -153,6 +153,7 @@ ODM_Studio_App/
 │       ├── analysis_page.py  # Halaman Analisis Hasil (Koordinat, Kontur, Titik Tinggi, & kualitas)
 │       ├── webodm_page.py    # Halaman manajemen server WebODM & log real-time
 │       ├── settings_page.py  # Halaman pengaturan direktori, diagnostik, tema, & pintasan
+│       ├── colab_page.py     # Halaman info ODM Colab Studio & tautan ke halaman proyeknya
 │       └── credits_page.py   # Halaman informasi pengembang & atribusi GPLv3 OpenDroneMap
 ├── shortcuts.py              # Pembuat pintasan Desktop/Start Menu untuk versi portable
 ├── version.py                # Satu sumber nomor versi aplikasi (dibaca UI & skrip build)

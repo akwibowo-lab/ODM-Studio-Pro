@@ -155,6 +155,7 @@ ODM_Studio_App/
 │       ├── analysis_page.py  # Results Analysis page (Coordinates, Contours, Spot Heights, & quality)
 │       ├── webodm_page.py    # WebODM server manager & live logs
 │       ├── settings_page.py  # Directory settings, diagnostics, theme, & shortcuts
+│       ├── colab_page.py     # ODM Colab Studio info page & project link
 │       └── credits_page.py   # Developer info & OpenDroneMap GPLv3 attribution
 ├── shortcuts.py              # Desktop/Start Menu shortcut generator for portable builds
 ├── version.py                # Single source of truth for app version

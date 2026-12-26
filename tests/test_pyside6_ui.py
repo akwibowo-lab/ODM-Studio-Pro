@@ -122,6 +122,7 @@ def test_main_window_instantiation_and_navigation(qapp, tmp_path, monkeypatch):
     from ui.main_window import (
         MainWindow,
         PAGE_ANALYSIS,
+        PAGE_COLAB,
         PAGE_CREDITS,
         PAGE_PROCESS,
         PAGE_PROJECTS,
@@ -143,6 +144,7 @@ def test_main_window_instantiation_and_navigation(qapp, tmp_path, monkeypatch):
         (PAGE_ANALYSIS, window.page_analysis),
         (PAGE_WEBODM, window.page_webodm),
         (PAGE_SETTINGS, window.page_settings),
+        (PAGE_COLAB, window.page_colab),
         (PAGE_CREDITS, window.page_credits),
     ]
     assert window.stack.count() == len(expected_pages)
