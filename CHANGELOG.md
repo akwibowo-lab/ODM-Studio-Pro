@@ -4,6 +4,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/). Ve
 
 ## [Belum dirilis]
 
+## [2.4.2] - 2026-12-26
+
 ### Ditambahkan
 - **Menu ODM Colab Studio**: halaman info di sidebar, di antara Pengaturan dan Kredit, tentang aplikasi pendamping untuk mengolah foto di Google Colab tanpa PC ber-GPU, dengan tombol ke halaman proyeknya.
 
